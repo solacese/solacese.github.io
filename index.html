@@ -382,7 +382,8 @@
 
     .footer-right a:hover { color: var(--text-mid); }
 
-    .section-label--coming-soon {
+    .section-label--coming-soon,
+    .section-label--spaced {
       margin-top: 40px;
     }
 
@@ -497,6 +498,26 @@
 
     </div>
 
+    <p class="section-label section-label--spaced fade-up delay-4">Solutions</p>
+    <div class="card-grid">
+
+      <!-- AIOps — LIVE (hosted at solace.rocks/solutions/aiops/) -->
+      <a href="https://solace.rocks/solutions/aiops/" class="card fade-up delay-4">
+        <div class="card-icon">🛠️</div>
+        <div class="card-header">
+          <span class="card-title">AIOps</span>
+          <span class="card-arrow">
+            <svg viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M2 12L12 2M12 2H5M12 2V9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+        </div>
+        <p class="card-description">AI agents that already know your Kubernetes, Postgres, Kafka and Solace estate and your runbooks, built on Solace Agent Mesh. Get from alert to root cause in about five minutes instead of one to two hours.</p>
+        <span class="card-badge live"><span class="badge-dot"></span>Live</span>
+      </a>
+
+    </div>
+
     <p class="section-label section-label--coming-soon fade-up delay-4">Coming soon</p>
     <div class="card-grid">
 
@@ -537,7 +558,7 @@
   <footer>
     <p class="footer-left">
       Built by the <a href="https://solace.com" target="_blank" rel="noopener">Solace</a> Solution Engineering team &nbsp;·&nbsp; &copy; <span id="year"></span>
-      <span class="footer-build" id="build-stamp">Built 2026-05-21 22:06 AEST</span>
+      <span class="footer-build" id="build-stamp">Built 2026-11-16 11:42 AEST</span>
     </p>
     <div class="footer-right">
       <a href="https://pitch-hub.mymaas.net">
