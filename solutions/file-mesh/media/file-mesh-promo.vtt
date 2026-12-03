@@ -1,0 +1,145 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.680
+Did you know that a huge amount of the world's data still moves around as files?
+
+00:00:04.160 --> 00:00:09.020
+Payment transactions, settlement files, batch uploads, reconciliation reports.
+
+00:00:09.480 --> 00:00:12.500
+And the way we move them hasn't changed much in decades.
+
+00:00:12.840 --> 00:00:17.380
+A managed file transfer tool, or a pile of scripts, wired up point to point.
+
+00:00:17.800 --> 00:00:21.020
+Every new system that needs the file means another link to build.
+
+00:00:21.280 --> 00:00:25.580
+It all runs on a schedule, so everything downstream waits for the next batch.
+
+00:00:26.140 --> 00:00:27.560
+Then there's the bigger problem.
+
+00:00:28.080 --> 00:00:30.080
+Say one file has a thousand payments in it.
+
+00:00:30.600 --> 00:00:32.740
+SWIFT, SEPA, Fed, all mixed together.
+
+00:00:33.000 --> 00:00:35.220
+Your fraud team wants to see them as they happen.
+
+00:00:35.440 --> 00:00:36.240
+So does analytics.
+
+00:00:36.620 --> 00:00:38.780
+But the data is locked inside the file.
+
+00:00:39.240 --> 00:00:42.540
+Somebody has to write an ETL job and load it somewhere first.
+
+00:00:42.780 --> 00:00:44.160
+By then it's old news.
+
+00:00:44.760 --> 00:00:46.720
+That's what we built File Mesh to fix.
+
+00:00:47.160 --> 00:00:49.240
+It is powered by Solace's Event Mesh.
+
+00:00:50.220 --> 00:00:52.780
+File Mesh reads a payments file while it's still being written,
+
+00:00:52.980 --> 00:00:56.700
+and sends it across in chunks, and the other side puts it back together.
+
+00:00:57.560 --> 00:01:04.880
+That one file can land in S3, Google Cloud Storage, and another SFTP site, all at once, with guaranteed delivery.
+
+00:01:05.800 --> 00:01:07.780
+File Mesh can also open the file up.
+
+00:01:08.020 --> 00:01:12.320
+It reads the payments line by line, and publishes every record as its own event,
+
+00:01:12.500 --> 00:01:14.600
+on a topic that says what the payment is.
+
+00:01:14.840 --> 00:01:16.740
+Anyone who cares can subscribe.
+
+00:01:17.160 --> 00:01:18.700
+Fraud takes every payment.
+
+00:01:19.020 --> 00:01:21.120
+Another app only wants Euro payments.
+
+00:01:21.120 --> 00:01:26.840
+They get each record the moment it's published, and they can enrich it, transform it, act on it in real time.
+
+00:01:27.120 --> 00:01:31.760
+And if you still need files at the end, File Mesh writes the events straight back out to them,
+
+00:01:32.060 --> 00:01:33.660
+filtered to just the events you choose.
+
+00:01:34.340 --> 00:01:36.680
+Euro payments in one file, SWIFT in another.
+
+00:01:37.320 --> 00:01:38.900
+Built in, no subscriber needed.
+
+00:01:40.280 --> 00:01:44.420
+File Mesh is live at several large customers, for mission critical use cases.
+
+00:01:44.420 --> 00:01:49.680
+One of them, a large Indian private bank, uses it to feed a new anti-money laundering system.
+
+00:01:49.960 --> 00:01:53.940
+Over thirty source systems, all dropping big encrypted transaction files.
+
+00:01:54.500 --> 00:02:00.400
+File Mesh decrypts them, turns every transaction into an event, and a database Micro Integration loads them in.
+
+00:02:00.780 --> 00:02:02.460
+Every event is accounted for.
+
+00:02:02.820 --> 00:02:05.920
+Zero data loss and no new development on the bank's side.
+
+00:02:06.320 --> 00:02:10.080
+It's also running in production at the world's largest stock exchange.
+
+00:02:10.080 --> 00:02:17.920
+Trading files come off the matching engine and get replicated from production to the DR site, live, with zero data loss.
+
+00:02:18.320 --> 00:02:20.420
+That's about as high stakes as it gets.
+
+00:02:20.880 --> 00:02:23.100
+And flows like that need more than a pipe.
+
+00:02:23.340 --> 00:02:27.500
+So File Mesh comes with a console, File Mesh Manager, built in.
+
+00:02:27.760 --> 00:02:32.140
+You design a flow by dragging its pieces onto a canvas, and deploy it from there.
+
+00:02:32.300 --> 00:02:39.220
+Then you can watch every file as it moves, with live health checks on every Micro Integration and a dashboard for each distribution.
+
+00:02:40.260 --> 00:02:41.540
+Governance is part of it too.
+
+00:02:41.900 --> 00:02:48.580
+There are four roles, so you decide who can design, who can deploy and who can only look, and every change is versioned in Git.
+
+00:02:49.180 --> 00:02:53.720
+If you want to try it, pick one file flow that's giving you grief and pilot that first.
+
+00:02:54.060 --> 00:02:58.940
+We have a File Mesh Manager accelerator, with the kit and our team, to get you to production.
+
+00:02:59.440 --> 00:03:01.640
+Book a demo and let's look at your use case.
