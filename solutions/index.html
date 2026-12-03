@@ -42,7 +42,7 @@
         <div class="tag">File Mesh</div>
         <h2 class="h3">Your files, moving at the speed of <i>your business.</i></h2>
         <p class="f">For banks, exchanges and anyone moving files</p>
-        <div class="actions"><a class="btn" href="./file-mesh/">View solution <span aria-hidden="true">&rarr;</span></a><a class="ghost" href="./file-mesh/#watch"><span aria-hidden="true">&#9654;</span> Watch promo</a></div>
+        <div class="actions"><a class="btn" href="./file-mesh/">View solution <span aria-hidden="true">&rarr;</span></a><button class="ghost" type="button" data-promo="file-mesh"><span aria-hidden="true">&#9654;</span> Watch promo</button></div>
       </div>
     </article>
 
@@ -59,10 +59,31 @@
         <div class="tag">AIOps</div>
         <h2 class="h3">AIOps across your <i>whole stack</i></h2>
         <p class="f">For platform and operations teams</p>
-        <div class="actions"><a class="btn" href="./aiops/">View solution <span aria-hidden="true">&rarr;</span></a><a class="ghost" href="./aiops/#watch"><span aria-hidden="true">&#9654;</span> Watch promo</a></div>
+        <div class="actions"><a class="btn" href="./aiops/">View solution <span aria-hidden="true">&rarr;</span></a><button class="ghost" type="button" data-promo="aiops"><span aria-hidden="true">&#9654;</span> Watch promo</button></div>
       </div>
     </article>
   </section>
 </main>
+
+<dialog class="lb" id="lb" aria-label="Promo video">
+  <button class="lb__x" type="button" aria-label="Close video">&times;</button>
+  <div class="lb__stage" id="lbStage"></div>
+</dialog>
+<script>
+(function(){
+  var dlg=document.getElementById("lb"),stage=document.getElementById("lbStage");
+  var promos={
+    "file-mesh":'<video controls autoplay playsinline poster="./file-mesh/media/file-mesh-promo-poster.jpg" aria-label="File Mesh promo video"><source src="./file-mesh/media/file-mesh-promo.mp4" type="video/mp4"><track kind="captions" src="./file-mesh/media/file-mesh-promo.vtt" srclang="en" label="English"></video>',
+    "aiops":'<iframe src="https://www.youtube-nocookie.com/embed/BTTCmoq-I5Y?autoplay=1&rel=0" title="Solace AIOps video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>'
+  };
+  function close(){ if(dlg.open) dlg.close(); }
+  dlg.addEventListener("close",function(){ stage.innerHTML=""; });
+  dlg.addEventListener("click",function(e){ if(e.target===dlg) close(); });
+  dlg.querySelector(".lb__x").addEventListener("click",close);
+  document.querySelectorAll("[data-promo]").forEach(function(b){
+    b.addEventListener("click",function(){ stage.innerHTML=promos[b.dataset.promo]; dlg.showModal(); });
+  });
+})();
+</script>
 </body>
 </html>
