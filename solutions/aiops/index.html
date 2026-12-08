@@ -81,8 +81,8 @@
         ]
       }
     </script>
-    <script type="module" crossorigin src="./assets/index-BB1ncjID.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BGca3R7B.css">
+    <script type="module" crossorigin src="./assets/index-CrRfAnI-.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-De0wfnER.css">
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -115,12 +115,11 @@
     </header>
 
     <main id="main">
-      <!-- ============ HERO (pinned, scroll-scrubbed) ============ -->
+      <!-- ============ HERO: copy + the promo, autoplaying ============ -->
       <section class="hero" id="hero" aria-label="Introduction">
-        <div class="hero__pin">
-          <div class="hero__grid wrap">
-            <div class="hero__copy">
-              <p class="overline">AIOps · Built on Solace Agent Mesh</p>
+        <div class="hero__grid wrap">
+          <div class="hero__copy">
+            <p class="overline">AIOps · Built on Solace Agent Mesh</p>
               <h1 class="h1">AIOps Across Your <em>Whole Stack</em></h1>
               <p class="lead">
                 AI agents that already know your <span class="tk"><img src="./assets/tech/kubernetes.svg" alt="" />Kubernetes</span>, <span class="tk"><img src="./assets/tech/postgres.svg" alt="" />Postgres</span>, <span class="tk"><img src="./assets/tech/kafka.svg" alt="" />Kafka</span> and <span class="tk"><img src="./assets/tech/solace.svg" alt="" />Solace</span> estate, and your runbooks.
@@ -128,178 +127,35 @@
                 <mark class="kw">about five minutes</mark>, not two hours. A Solace forward-deployed engineer builds it
                 around your platform.
               </p>
-              <div class="hero__ctas">
+            <div class="hero__ctas">
                 <a class="btn btn--primary" href="https://solace.com/agent-mesh-demo/?utm_source=aiops-landing&utm_medium=web&utm_campaign=aiops-on-sam&utm_content=hero">Book a Demo</a>
                 <a class="btn btn--ghost" href="https://solace.com/products/agent-mesh/download/?utm_source=aiops-landing&utm_medium=web&utm_campaign=aiops-on-sam&utm_content=hero"><span>Download <span class="hide-sm">Agent Mesh </span>Free</span></a>
               </div>
-
-              <ol class="rail" aria-hidden="true">
-                <li class="rail__step" data-step="0"><span class="rail__t">02:14</span>Three alerts fire</li>
-                <li class="rail__step" data-step="1"><span class="rail__t">02:15</span>Agents investigate</li>
-                <li class="rail__step" data-step="2"><span class="rail__t">02:19</span>Root cause and fix</li>
-                <span class="rail__bar"><span class="rail__fill"></span></span>
-              </ol>
-
-            </div>
-
-            <div class="hero__stage">
-              <!-- Alert toasts -->
-              <div class="alerts" aria-hidden="true">
-                <div class="alert">
-                  <span class="alert__sys"><img src="./assets/tech/kubernetes.svg" alt="K8s" /></span>
-                  <div class="alert__body">
-                    <span class="alert__meta">prod-us-east · 02:14</span>
-                    <span class="alert__msg">orders-api crash-looping</span>
-                  </div>
-                  <span class="alert__val">14×</span>
-                </div>
-                <div class="alert">
-                  <span class="alert__sys"><img src="./assets/tech/postgres.svg" alt="Postgres" /></span>
-                  <div class="alert__body">
-                    <span class="alert__meta">orders-db · 02:14</span>
-                    <span class="alert__msg">too many clients</span>
-                  </div>
-                  <span class="alert__val">200/200</span>
-                </div>
-                <div class="alert">
-                  <span class="alert__sys"><img src="./assets/tech/kafka.svg" alt="Kafka" /></span>
-                  <div class="alert__body">
-                    <span class="alert__meta">consumer group · 02:15</span>
-                    <span class="alert__msg">orders lag climbing</span>
-                  </div>
-                  <span class="alert__val">1.2M</span>
-                </div>
-              </div>
-
-              <!-- SAM chat window -->
-              <div class="sam" role="img" aria-label="Solace Agent Mesh chat: an engineer asks why the checkout service is down. Four agents check Kubernetes, Postgres, Kafka and observability data, and find that yesterday's deploy introduced a connection leak that drained the Postgres pool.">
-                <div class="sam__chrome">
-                  <span class="sam__dots"><i></i><i></i><i></i></span>
-                  <span class="sam__title">Agent Mesh · AIOps</span>
-                  <span class="sam__incident" aria-hidden="true"><span class="inc inc--open"><i></i>INC0012214 · 3 alerts</span><span class="inc inc--done"><i></i>INC0012214 · RCA ✓</span></span>
-                  <span class="sam__live"><i></i>live</span>
-                </div>
-                <div class="sam__body">
-                  <aside class="sam__side">
-                    <img src="./assets/solace/solace-icon-classic-green.svg" alt="" width="22" height="22" />
-                    <span class="sam__nav is-on">Chat</span>
-                    <span class="sam__nav">Agents</span>
-                    <span class="sam__nav">Workflows</span>
-                    <span class="sam__nav">Activity</span>
-                    <span class="sam__nav">Usage</span>
-                  </aside>
-                  <div class="sam__main">
-                    <!-- Home screen: the question is typed here, then sent -->
-                    <div class="home">
-                      <div class="home__brand">
-                        <svg class="acme" viewBox="0 0 48 48" aria-hidden="true">
-                          <rect width="48" height="48" rx="12" fill="#1B3A8C" />
-                          <path d="M24 9 L39 17.5 H9 Z" fill="#F2C14E" />
-                          <rect x="11" y="19.5" width="26" height="2.4" rx="1" fill="#fff" />
-                          <rect x="13" y="23.5" width="3.4" height="12" rx="1" fill="#fff" />
-                          <rect x="19.5" y="23.5" width="3.4" height="12" rx="1" fill="#fff" />
-                          <rect x="25.1" y="23.5" width="3.4" height="12" rx="1" fill="#fff" />
-                          <rect x="31.6" y="23.5" width="3.4" height="12" rx="1" fill="#fff" />
-                          <rect x="9" y="37" width="30" height="2.6" rx="1" fill="#F2C14E" />
-                        </svg>
-                        <span class="home__org">Acme Bank <i>Platform Ops</i></span>
-                      </div>
-                      <p class="home__title">How can I help with your stack today?</p>
-                      <div class="home__stack">
-                        <span class="lg" title="Kubernetes"><img src="./assets/tech/kubernetes.svg" alt="Kubernetes" /></span>
-                        <span class="lg" title="Apache Kafka"><img src="./assets/tech/kafka.svg" alt="Apache Kafka" /></span>
-                        <span class="lg" title="PostgreSQL"><img src="./assets/tech/postgres.svg" alt="PostgreSQL" /></span>
-                        <span class="lg" title="Redis"><img src="./assets/tech/redis.svg" alt="Redis" /></span>
-                        <span class="lg" title="Elasticsearch"><img src="./assets/tech/elasticsearch.svg" alt="Elasticsearch" /></span>
-                        <span class="lg" title="Solace"><img src="./assets/tech/solace.svg" alt="Solace" /></span>
-                      </div>
-                      <div class="composer">
-                        <p class="composer__text">
-                          <span class="composer__ph">Ask about your stack…</span><span class="typed" data-text="The checkout service is down and orders-api pods are crash-looping in prod. Why?"></span><span class="caret"></span>
-                        </p>
-                        <div class="composer__bar">
-                          <span class="composer__plus">+</span>
-                          <span class="composer__send"><svg viewBox="0 0 16 16"><path d="M8 13V3.5M3.8 7.5 8 3.3l4.2 4.2" /></svg></span>
-                        </div>
-                      </div>
-                      <div class="home__chips">
-                        <span>✦ Investigate an incident</span><span>✦ Kafka consumer lag</span><span>✦ Who owns this topic?</span>
-                      </div>
-                    </div>
-
-                    <div class="sam__thread">
-                      <div class="msg msg--user">
-                        <span class="msg__who">You · 02:15</span>
-                        <p class="msg__text">The checkout service is down and orders-api pods are crash-looping in prod. Why?</p>
-                      </div>
-
-                      <div class="msg msg--agent fanout">
-                        <span class="msg__who"><b>Orchestrator</b> · dispatching 4 agents</span>
-                        <div class="agents">
-                          <div class="agent" data-agent>
-                            <span class="agent__dot"></span><span class="agent__name"><img src="./assets/tech/kubernetes.svg" alt="" />Kubernetes</span>
-                            <span class="agent__res">OOM: no · DB conn refused</span>
-                          </div>
-                          <div class="agent" data-agent>
-                            <span class="agent__dot"></span><span class="agent__name"><img src="./assets/tech/postgres.svg" alt="" />Postgres</span>
-                            <span class="agent__res">pool 200/200 · idle in txn</span>
-                          </div>
-                          <div class="agent" data-agent>
-                            <span class="agent__dot"></span><span class="agent__name"><img src="./assets/tech/kafka.svg" alt="" />Kafka</span>
-                            <span class="agent__res">lag is a symptom</span>
-                          </div>
-                          <div class="agent" data-agent>
-                            <span class="agent__dot"></span><span class="agent__name"><img src="./assets/tech/prometheus.svg" alt="" />Observability</span>
-                            <span class="agent__res">conns rising since 18:02</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div class="log">
-                        <div class="log__line"><span>k8s</span>get pods -n orders <em>14 restarts</em></div>
-                        <div class="log__line"><span>pg</span>pg_stat_activity <em>187 idle in transaction</em></div>
-                        <div class="log__line"><span>prom</span>pg_connections[24h] <em>ramp from 18:02</em></div>
-                        <div class="log__line"><span>git</span>deploys orders-api <em>v2.14.0 · 18:02 yesterday</em></div>
-                        <div class="log__line"><span>docs</span>runbook: orders-db incidents <em>matched</em></div>
-                      </div>
-
-                      <div class="summary"><span class="summary__check"></span>4 agents · 23 tool calls · 3 sources cited</div>
-
-                      <div class="msg msg--agent answer">
-                        <span class="msg__who"><b>Root cause</b></span>
-                        <p class="answer__text">
-                          Yesterday's deploy of <code>orders-api v2.14.0</code> introduced a connection leak. It drained the
-                          Postgres pool, so new pods couldn't connect.<sup>1,2</sup>
-                        </p>
-                        <div class="spark">
-                          <svg viewBox="0 0 240 44" preserveAspectRatio="none" aria-hidden="true">
-                            <line class="spark__cap" x1="0" y1="6" x2="240" y2="6" />
-                            <path class="spark__line" d="M0 36 L40 35 L70 36 L92 34 L110 30 L130 26 L150 21 L170 16 L190 11 L210 7 L240 6" />
-                          </svg>
-                          <span class="spark__label">postgres connections · cap 200</span>
-                        </div>
-                        <p class="answer__fix"><b>Fix</b> Roll back to v2.13.4, then recycle the pool. Patch: close connections in <code>OrderRepository.save()</code>.<sup>3</sup></p>
-                        <div class="answer__foot">
-                          <span class="btn-mini btn-mini--go">Approve &amp; post to INC0012214</span>
-                          <span class="timer">4m 52s <s>~1–2 h</s></span>
-                        </div>
-                      </div>
-                    </div>
-                    <div class="sam__input"><span>Ask about your stack…</span><i></i></div>
-                  </div>
-                </div>
-              </div>
+          </div>
+          <div class="hero__shot">
+            <div class="frame" id="heroFrame">
+              <video class="hero__video" id="heroVideo" muted loop playsinline preload="metadata" poster="./media/hero-poster.jpg" aria-label="AIOps on Solace Agent Mesh: an overnight incident traced to its root cause. Preview, without sound.">
+                <source src="./media/hero-loop.mp4" type="video/mp4" />
+              </video>
+              <button class="hero__play" id="heroPlay" type="button" data-full="./media/aiops-promo.mp4">
+                <span class="hero__playi" aria-hidden="true"></span>Watch the overview
+              </button>
             </div>
           </div>
         </div>
       </section>
+
+      <dialog class="lb" id="lightbox" aria-label="AIOps overview video">
+        <button class="lb__x" type="button" aria-label="Close video">&times;</button>
+        <video class="lb__v" id="lbVideo" controls playsinline preload="none" poster="./media/aiops-promo-poster.jpg"></video>
+      </dialog>
 
       <!-- ============ LOGO TICKER ============ -->
       <section class="ticker" aria-label="Solace customers">
         <p class="ticker__label">Solace customers include teams at</p>
         <div class="ticker__track">
           <ul class="ticker__list">
-            <li><img src="./assets/logos/united.svg" alt="United Airlines" /></li>
+            <li><img class="is-white" src="./assets/logos/united-white.svg" alt="United Airlines" /></li>
             <li><img src="./assets/logos/airbus.png" alt="Airbus" /></li>
             <li><img src="./assets/logos/barclays.png" alt="Barclays" /></li>
             <li><img src="./assets/logos/sap.png" alt="SAP" /></li>
@@ -671,121 +527,6 @@
         </div>
       </section>
 
-      <!-- ============ BAU -> STRATEGIC ============ -->
-      <section class="bau section" id="bau">
-        <div class="wrap bau__grid">
-          <div class="bau__copy reveal">
-            <p class="overline">Back to Strategic Work</p>
-            <h2 class="h2">Less Routine Work. More Work That <em>Moves the Business</em></h2>
-            <p class="section__sub">
-              Onboarding steps, topic ownership, product how-tos and routine reports shouldn't need your most senior
-              engineers. <mark class="kw">AIOps answers them from your own docs, with sources</mark>, so your experts
-              can spend their time on work that adds business value.
-            </p>
-            <ul class="bau__points">
-              <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 8.2l2.2 2.2 4.8-4.8"/></svg>Senior engineers stop being the help desk for onboarding, ownership and how-tos.</li>
-              <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 8.2l2.2 2.2 4.8-4.8"/></svg>The time that frees up goes to modernisation, capacity planning and new event-driven apps.</li>
-            </ul>
-          </div>
-
-          <div class="week" role="img" aria-label="A senior engineer's week before and after AIOps: routine questions such as onboarding, topic ownership and runbook searches are absorbed by AIOps. The freed time goes to strategic work, such as modernisation, capacity planning and new event-driven apps, with some left open as focus time.">
-            <div class="week__head">
-              <p class="week__title">A senior engineer's week</p>
-              <p class="week__legend">
-                <span class="leg lg-r">Routine questions</span>
-                <span class="leg lg-b">Build</span>
-                <span class="leg lg-p">Plan</span>
-                <span class="leg lg-o">Optimise</span>
-                <span class="leg lg-f">Focus time</span>
-              </p>
-            </div>
-            <div class="week__grid" aria-hidden="true">
-              <span class="week__sweep"><b><img src="./assets/tech/solace.svg" alt="" />AIOps</b></span>
-                <div class="axis" aria-hidden="true">
-                  <p class="day__n">&nbsp;</p>
-                  <div class="axis__col"><span style="top:0%">9</span><span style="top:25%">11</span><span style="top:50%">1</span><span style="top:75%">3</span><span style="top:100%">5</span></div>
-                </div>
-                <div class="day">
-                  <p class="day__n">Mon<i class="day__tick"></i></p>
-                  <div class="day__col">
-                    <div class="blk blk--r" style="top:0.0%;height:17.5%"><span class="blk__in">Onboarding Q&amp;A</span></div>
-                    <div class="blk blk--s" data-theme="build" data-t="0.0" data-h="31.25" style="top:17.5%;height:15.0%"><span class="blk__in">Modernise stack</span></div>
-                    <div class="blk blk--r" style="top:32.5%;height:17.5%"><span class="blk__in">Topic ownership</span></div>
-                    <div class="blk blk--r" style="top:50.0%;height:17.5%"><span class="blk__in">Runbook hunting</span></div>
-                    <div class="blk blk--s" data-theme="plan" data-t="43.75" data-h="37.5" style="top:67.5%;height:15.0%"><span class="blk__in">Architecture review</span></div>
-                    <div class="blk blk--r" style="top:82.5%;height:17.5%"><span class="blk__in">Doc searches</span></div>
-                    <div class="blk blk--f" style="top:31.25%;height:12.5%"><span class="blk__in">Focus time</span></div>
-                    <div class="blk blk--f" style="top:81.25%;height:18.75%"><span class="blk__in">Focus time</span></div>
-                  </div>
-                </div>
-                <div class="day">
-                  <p class="day__n">Tue<i class="day__tick"></i></p>
-                  <div class="day__col">
-                    <div class="blk blk--r" style="top:0.0%;height:17.5%"><span class="blk__in">Product how-tos</span></div>
-                    <div class="blk blk--s" data-theme="plan" data-t="6.25" data-h="31.25" style="top:17.5%;height:15.0%"><span class="blk__in">Capacity planning</span></div>
-                    <div class="blk blk--r" style="top:32.5%;height:17.5%"><span class="blk__in">Doc searches</span></div>
-                    <div class="blk blk--r" style="top:50.0%;height:17.5%"><span class="blk__in">Topic ownership</span></div>
-                    <div class="blk blk--s" data-theme="opt" data-t="50.0" data-h="31.25" style="top:67.5%;height:15.0%"><span class="blk__in">Resilience testing</span></div>
-                    <div class="blk blk--r" style="top:82.5%;height:17.5%"><span class="blk__in">Capacity report</span></div>
-                    <div class="blk blk--f" style="top:37.5%;height:12.5%"><span class="blk__in">Focus time</span></div>
-                    <div class="blk blk--f" style="top:81.25%;height:18.75%"><span class="blk__in">Focus time</span></div>
-                  </div>
-                </div>
-                <div class="day">
-                  <p class="day__n">Wed<i class="day__tick"></i></p>
-                  <div class="day__col">
-                    <div class="blk blk--r" style="top:0.0%;height:17.5%"><span class="blk__in">Capacity report</span></div>
-                    <div class="blk blk--s" data-theme="opt" data-t="0.0" data-h="37.5" style="top:17.5%;height:15.0%"><span class="blk__in">Cost optimisation</span></div>
-                    <div class="blk blk--r" style="top:32.5%;height:17.5%"><span class="blk__in">Onboarding Q&amp;A</span></div>
-                    <div class="blk blk--r" style="top:50.0%;height:17.5%"><span class="blk__in">Runbook hunting</span></div>
-                    <div class="blk blk--s" data-theme="build" data-t="50.0" data-h="25.0" style="top:67.5%;height:15.0%"><span class="blk__in">New event-driven app</span></div>
-                    <div class="blk blk--r" style="top:82.5%;height:17.5%"><span class="blk__in">Product how-tos</span></div>
-                    <div class="blk blk--f" style="top:37.5%;height:12.5%"><span class="blk__in">Focus time</span></div>
-                    <div class="blk blk--f" style="top:75.0%;height:25.0%"><span class="blk__in">Focus time</span></div>
-                  </div>
-                </div>
-                <div class="day day--x">
-                  <p class="day__n">Thu<i class="day__tick"></i></p>
-                  <div class="day__col">
-                    <div class="blk blk--r" style="top:0.0%;height:17.5%"><span class="blk__in">Topic ownership</span></div>
-                    <div class="blk blk--s" data-theme="build" data-t="0.0" data-h="25.0" style="top:17.5%;height:15.0%"><span class="blk__in">Platform migration</span></div>
-                    <div class="blk blk--r" style="top:32.5%;height:17.5%"><span class="blk__in">Product how-tos</span></div>
-                    <div class="blk blk--r" style="top:50.0%;height:17.5%"><span class="blk__in">Capacity report</span></div>
-                    <div class="blk blk--s" data-theme="opt" data-t="37.5" data-h="37.5" style="top:67.5%;height:15.0%"><span class="blk__in">Performance tuning</span></div>
-                    <div class="blk blk--r" style="top:82.5%;height:17.5%"><span class="blk__in">Doc searches</span></div>
-                    <div class="blk blk--f" style="top:25.0%;height:12.5%"><span class="blk__in">Focus time</span></div>
-                    <div class="blk blk--f" style="top:75.0%;height:25.0%"><span class="blk__in">Focus time</span></div>
-                  </div>
-                </div>
-                <div class="day day--x">
-                  <p class="day__n">Fri<i class="day__tick"></i></p>
-                  <div class="day__col">
-                    <div class="blk blk--r" style="top:0.0%;height:17.5%"><span class="blk__in">Runbook hunting</span></div>
-                    <div class="blk blk--s" data-theme="build" data-t="0.0" data-h="31.25" style="top:17.5%;height:15.0%"><span class="blk__in">New event-driven app</span></div>
-                    <div class="blk blk--r" style="top:32.5%;height:17.5%"><span class="blk__in">Onboarding Q&amp;A</span></div>
-                    <div class="blk blk--r" style="top:50.0%;height:17.5%"><span class="blk__in">Doc searches</span></div>
-                    <div class="blk blk--s" data-theme="plan" data-t="43.75" data-h="25.0" style="top:67.5%;height:15.0%"><span class="blk__in">Roadmap review</span></div>
-                    <div class="blk blk--r" style="top:82.5%;height:17.5%"><span class="blk__in">Topic ownership</span></div>
-                    <div class="blk blk--f" style="top:31.25%;height:12.5%"><span class="blk__in">Focus time</span></div>
-                    <div class="blk blk--f" style="top:68.75%;height:31.25%"><span class="blk__in">Focus time</span></div>
-                  </div>
-                </div>
-            </div>
-            <div class="mix" aria-hidden="true">
-              <div class="mix__bar">
-                <span class="mix__r" style="width:70.0%"><span class="mix__t">Routine questions</span></span>
-                <span class="mix__s" style="width:30.0%"><span class="mix__t">Strategic work</span></span>
-                <span class="mix__f" style="width:0%"><span class="mix__t">Focus time</span></span>
-              </div>
-            </div>
-            <p class="week__state" aria-hidden="true">
-              <span class="ws ws--before">Mostly answering questions</span>
-              <span class="ws ws--after">Mostly building what's next</span>
-            </p>
-          </div>
-        </div>
-      </section>
-
       <!-- ============ PLATFORM ============ -->
       <section class="results platform" id="platform">
         <div class="wrap platform__grid">
@@ -1020,7 +761,6 @@
       <a class="progress__dot" href="#watch" data-sec="watch"><span>Watch</span></a>
       <a class="progress__dot" href="#integrate" data-sec="integrate"><span>Your Tools</span></a>
       <a class="progress__dot" href="#how" data-sec="how"><span>How It Works</span></a>
-      <a class="progress__dot" href="#bau" data-sec="bau"><span>Your Team</span></a>
       <a class="progress__dot" href="#platform" data-sec="platform"><span>Platform</span></a>
       <a class="progress__dot" href="#solution" data-sec="solution"><span>Solution</span></a>
       <a class="progress__dot" href="#demos" data-sec="demos"><span>Demos</span></a>
