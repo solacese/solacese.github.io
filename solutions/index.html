@@ -1,89 +1,14 @@
 <!doctype html>
 <html lang="en">
 <head>
-<script defer src="https://cloud.umami.is/script.js" data-website-id="9db9f6c0-5815-4f6b-ab49-9616474cfeaf"></script>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Solutions | Solace</title>
-<meta name="description" content="Accelerate delivery with pre-built solutions built on Solace: File Mesh and AIOps.">
-<link rel="canonical" href="https://solace.rocks/solutions/">
-<meta property="og:title" content="Solutions | Solace">
-<meta property="og:description" content="Accelerate delivery with pre-built solutions built on Solace.">
-<meta property="og:url" content="https://solace.rocks/solutions/">
-<meta property="og:type" content="website">
-<link rel="icon" type="image/svg+xml" href="./assets/img/solace-icon-classic-green.svg">
-<link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
-<link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./assets/solutions.css">
+<title>Moved to Powered by Solace | Solace</title>
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://solace.rocks/poweredbysolace/">
+<meta http-equiv="refresh" content="0; url=/poweredbysolace/">
+<script>location.replace("/poweredbysolace/"+location.search+location.hash);</script>
 </head>
-<body>
-<header class="nav">
-  <a class="nav__brand" href="https://solace.com/" aria-label="Solace"><img src="./assets/img/solace-logo-classic-green.png" alt="Solace"></a>
-  <span class="nav__sec">Solutions</span>
-</header>
-
-<main>
-  <section class="hero">
-    <h1 class="h1">Accelerate delivery with <i class="nb">pre&#8209;built solutions</i></h1>
-    <p class="powered"><img src="./assets/img/solace-icon-classic-green.svg" alt="">Powered by Solace</p>
-  </section>
-
-  <section class="grid" aria-label="Solutions">
-    <article class="card">
-      <div class="th">
-        <div class="tl">
-          <img src="./assets/img/solace-logo-white.png" alt="">
-          <div class="eb">File Mesh · Event Mesh</div>
-          <p class="dd">Replicate, liberate and batch files as events. Zero data loss.</p>
-        </div>
-        <div class="w"><img src="./assets/img/file-mesh-manager.png" alt="File Mesh Manager dashboard showing distribution outcomes" loading="lazy"></div>
-      </div>
-      <div class="b">
-        <div class="tag">File Mesh</div>
-        <h2 class="h3">Your files, moving at the speed of <i>your business.</i></h2>
-        <p class="f">For banks, exchanges and anyone moving files</p>
-        <div class="actions"><a class="btn" href="./file-mesh/">View solution <span aria-hidden="true">&rarr;</span></a><button class="ghost" type="button" data-promo="file-mesh"><span aria-hidden="true">&#9654;</span> Watch promo</button></div>
-      </div>
-    </article>
-
-    <article class="card">
-      <div class="th">
-        <div class="tl">
-          <img src="./assets/img/solace-logo-white.png" alt="">
-          <div class="eb">AIOps · Agent Mesh</div>
-          <p class="dd">AI agents that know your stack. Root cause in five minutes, not two hours.</p>
-        </div>
-        <div class="w"><img src="./assets/img/aiops-console.png" alt="Agent Mesh AIOps chat console" loading="lazy"></div>
-      </div>
-      <div class="b">
-        <div class="tag">AIOps</div>
-        <h2 class="h3">AIOps across your <i>whole stack</i></h2>
-        <p class="f">For platform and operations teams</p>
-        <div class="actions"><a class="btn" href="./aiops/">View solution <span aria-hidden="true">&rarr;</span></a><button class="ghost" type="button" data-promo="aiops"><span aria-hidden="true">&#9654;</span> Watch promo</button></div>
-      </div>
-    </article>
-  </section>
-</main>
-
-<dialog class="lb" id="lb" aria-label="Promo video">
-  <button class="lb__x" type="button" aria-label="Close video">&times;</button>
-  <div class="lb__stage" id="lbStage"></div>
-</dialog>
-<script>
-(function(){
-  var dlg=document.getElementById("lb"),stage=document.getElementById("lbStage");
-  var promos={
-    "file-mesh":'<video controls autoplay playsinline poster="./file-mesh/media/file-mesh-promo-poster.jpg" aria-label="File Mesh promo video"><source src="./file-mesh/media/file-mesh-promo.mp4" type="video/mp4"><track kind="captions" src="./file-mesh/media/file-mesh-promo.vtt" srclang="en" label="English"></video>',
-    "aiops":'<iframe src="https://www.youtube-nocookie.com/embed/BTTCmoq-I5Y?autoplay=1&rel=0" title="Solace AIOps video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>'
-  };
-  function close(){ if(dlg.open) dlg.close(); }
-  dlg.addEventListener("close",function(){ stage.innerHTML=""; });
-  dlg.addEventListener("click",function(e){ if(e.target===dlg) close(); });
-  dlg.querySelector(".lb__x").addEventListener("click",close);
-  document.querySelectorAll("[data-promo]").forEach(function(b){
-    b.addEventListener("click",function(){ stage.innerHTML=promos[b.dataset.promo]; dlg.showModal(); });
-  });
-})();
-</script>
+<body style="font-family:system-ui,sans-serif;padding:3rem;color:#093b5f">
+<p>This page has moved to <a href="/poweredbysolace/">solace.rocks/poweredbysolace/</a>.</p>
 </body>
 </html>
