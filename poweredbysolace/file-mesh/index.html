@@ -25,6 +25,19 @@
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <script type="module" crossorigin src="./assets/index-BeJXuE0G.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-BCsZ__3U.css">
+    <style>
+      /* Demos: two featured videos (poster images, duration badge, two-column grid on desktop) */
+      @media (min-width:1001px){.demos__grid.demos__grid--two{grid-template-columns:repeat(2,1fr);gap:32px}}
+      .demo__poster--img{background-size:cover;background-position:center}
+      .demo__poster--img:before{display:none}
+      .demo__poster--img{place-items:unset}
+      /* play button sits bottom-right so it never covers the headline on the poster */
+      .demo__poster--img .demo__play{position:absolute;right:16px;bottom:14px;width:54px;height:54px;box-shadow:0 8px 24px rgba(3,33,59,.5)}
+      .demo__poster--img .demo__play:after{margin-left:4px;border-left:15px solid var(--blue-deep);border-block:9px solid transparent}
+      .demo__len{position:absolute;right:82px;bottom:26px;font:700 13px/1 var(--font-mono,monospace);font-style:normal;color:#fff;background:rgba(3,33,59,.78);border-radius:6px;padding:5px 8px}
+      .demo:hover .demo__poster--img .demo__play{transform:scale(1.08)}
+      .demo__play{transition:transform .3s}
+    </style>
   </head>
   <body>
     <a class="skip" href="#why">Skip to content</a>
@@ -315,21 +328,16 @@
         <div class="wrap">
           <p class="eyebrow reveal">Demos</p>
           <h2 class="h2 reveal">See File Mesh work.</h2>
-          <div class="demos__grid">
-            <a class="demo reveal" data-youtube="" href="https://solace.com/contact/?utm_source=filemesh-landing&utm_medium=web&utm_campaign=file-mesh&utm_content=demo-1">
-              <span class="demo__poster demo__poster--1"><i class="demo__play"></i></span>
-              <b>Build an end-to-end flow</b>
-              <span>Design, configure and deploy a source-to-sink flow in File Mesh Manager.</span>
+          <div class="demos__grid demos__grid--two">
+            <a class="demo reveal" href="media/file-mesh-demo-replicate.mp4" data-video="media/file-mesh-demo-replicate.mp4" data-poster="media/file-mesh-demo-replicate-poster.jpg" data-label="File Mesh demo: replicate files in real time">
+              <span class="demo__poster demo__poster--img" style="background-image:url(media/file-mesh-demo-replicate-poster.jpg)"><i class="demo__play"></i><em class="demo__len">7:10</em></span>
+              <b>Replicate files in real time</b>
+              <span>Replicate a growing file to a local directory and an Amazon S3 bucket, with the flow designed, deployed and monitored in File Mesh Manager.</span>
             </a>
-            <a class="demo reveal" data-youtube="" href="https://solace.com/contact/?utm_source=filemesh-landing&utm_medium=web&utm_campaign=file-mesh&utm_content=demo-2">
-              <span class="demo__poster demo__poster--2"><i class="demo__play"></i></span>
-              <b>Replicate files across sites</b>
-              <span>Stream a large file to many destinations and watch it resume after a link failure.</span>
-            </a>
-            <a class="demo reveal" data-youtube="" href="https://solace.com/contact/?utm_source=filemesh-landing&utm_medium=web&utm_campaign=file-mesh&utm_content=demo-3">
-              <span class="demo__poster demo__poster--3"><i class="demo__play"></i></span>
-              <b>Stream file events</b>
-              <span>Turn records into topic-addressed events and assemble filtered files at the sink.</span>
+            <a class="demo reveal" href="media/file-mesh-demo-events.mp4" data-video="media/file-mesh-demo-events.mp4" data-poster="media/file-mesh-demo-events-poster.jpg" data-label="File Mesh demo: unlock events from files">
+              <span class="demo__poster demo__poster--img" style="background-image:url(media/file-mesh-demo-events-poster.jpg)"><i class="demo__play"></i><em class="demo__len">6:56</em></span>
+              <b>Unlock events from files</b>
+              <span>Stream ISO 20022 payments from a file as events on hierarchical topics, let several applications consume filtered streams, and write a filtered file back.</span>
             </a>
           </div>
         </div>
@@ -397,5 +405,30 @@
       <a class="btn btn--primary" href="https://solace.com/contact/?utm_source=filemesh-landing&utm_medium=web&utm_campaign=file-mesh&utm_content=sticky">Book a demo</a>
     </div>
 
+    <script>
+      /* Demo cards open the page lightbox with the chosen video; without JS the card links straight to the MP4 */
+      (function () {
+        var box = document.getElementById('lightbox'), vid = document.getElementById('lbVideo');
+        if (!box || !vid || !box.showModal) return;
+        var capTrack = vid.querySelector('track'); capTrack = capTrack ? capTrack.cloneNode() : null;
+        function close() { vid.pause(); if (box.open) box.close(); }
+        document.querySelectorAll('.demo[data-video]').forEach(function (a) {
+          a.addEventListener('click', function (e) {
+            e.preventDefault();
+            var tr = vid.querySelector('track'); if (tr) tr.remove();
+            box.setAttribute('aria-label', a.dataset.label || 'File Mesh demo');
+            vid.poster = a.dataset.poster || ''; vid.src = a.dataset.video; vid.load();
+            box.showModal(); var p = vid.play(); if (p && p.catch) p.catch(function () {});
+          });
+        });
+        /* the hero overview video has captions: put its track back when that video is opened */
+        var hero = document.getElementById('heroPlay');
+        if (hero && capTrack) hero.addEventListener('click', function () { if (!vid.querySelector('track')) vid.appendChild(capTrack.cloneNode()); }, true);
+        var x = box.querySelector('.lb__x'); if (x) x.addEventListener('click', close);
+        box.addEventListener('click', function (e) { if (e.target === box) close(); });
+        box.addEventListener('close', function () { vid.pause(); });
+        if (location.hash === '#demo-1' || location.hash === '#demo-2') { var k = document.querySelectorAll('.demo[data-video]')[+location.hash.slice(-1) - 1]; if (k) k.click(); }
+      })();
+    </script>
   </body>
 </html>
