@@ -377,7 +377,7 @@ const SC=[
  {id:'2a',k:'gantt',p:'API then broker',t:'Same over-peak, broker behind the API',peak:100,brk:1,n:'The API now only hands each order to the broker, about 3 ms. Threads sit almost idle and nothing is rejected. Billing is fed at the 50/s it handles best, so each call stays at 60 ms. Its queue takes the excess, and even at the worst of the peak an order reaches billing only a few seconds late.'},
  {id:'2b',k:'scale',p:'API then broker',t:'How far can it scale?',n:'Turn up the load. The API keeps answering in milliseconds until the gateway itself runs out of threads. Back ends drain at their own pace; sustained growth means adding consumers, not rejecting orders.'},
  {id:'3a',k:'mesh',p:'Broker only',t:'Traffic that is pushed, not called',n:'Store point-of-sale terminals push events; they never go through an API gateway. A broker in each region takes them in, and the mesh carries them across the WAN to the systems that need them, beside the order flow.'},
- {id:'3b',k:'mesh',p:'Broker only',t:'Many streams, one mesh',more:1,n:'Add more streams. Store sensors sit in the same stores as the POS terminals and use the same regional brokers; the other streams join at the centre. Each one is another flow on the same mesh, and the order flow keeps its 3 ms answer. The event broker does all the filtering, so each consumer receives only the events it needs: no noise, and no client-side filtering logic.'}
+ {id:'3b',k:'mesh',p:'Broker only',t:'Many streams, one mesh',more:1,n:'More streams join one at a time. Store sensors sit in the same stores as the POS terminals and use the same regional brokers; the other streams join at the centre. Each one is another flow on the same mesh, and the order flow keeps its 3 ms answer. The event broker does all the filtering, so each consumer receives only the events it needs: no noise, and no client-side filtering logic.'}
 ];
 const EXTRA=[{n:'Web store',s:'click-stream',r:2000,to:[2],c:'#c58bff'},{n:'Pricing',s:'price updates',r:300,to:[0],c:'#ffcf6b'},{n:'Store sensors',s:'fridge temperatures',r:1000,to:[2],c:'#ff9f6b',split:['Sydney broker','Melbourne broker']}];
 const MULT=[1,2,5,10,25,50,100,125,150];
@@ -509,7 +509,7 @@ function drawMesh(){
 
 /* scene control */
 function load(k){
-  i=Math.max(0,Math.min(SC.length-1,k));const s=SC[i];G={t:0,m:3,on:[1,0,0],ev:seqEv(),K:.3};mReset();
+  i=Math.max(0,Math.min(SC.length-1,k));const s=SC[i];G={t:0,m:3,on:s.more&&!still?[0,0,0]:[1,1,1],auto:!!s.more&&!still,nx:0,ev:seqEv(),K:.3};mReset();
   $('gsc').innerHTML=SC.map((x,j)=>`<button class="sc" data-sc="${j}" ${j===i?'aria-current="step"':''}>${x.id}</button>`).join('');
   $('gk').textContent=s.id+' · '+s.p;$('gt').textContent=s.t;$('gp').textContent=s.n;
   $('gb').disabled=i===0;$('gn').disabled=i===SC.length-1;
@@ -536,6 +536,7 @@ function frame(now){
   if(!$('guide').hidden&&W){
     G.t+=still?0:dt;const s=SC[i];
     if(s.k==='gantt'&&!still)mStep(dt*G.K);
+    if(G.auto&&G.nx<EXTRA.length&&G.t>=2*(G.nx+1)){G.on[G.nx]=1;const b=document.querySelector(`[data-x="${G.nx}"]`);if(b)b.setAttribute('aria-pressed','true');G.nx++;stats()}
     cx.clearRect(0,0,W,H);
     ({seq:drawSeq,gantt:drawGantt,scale:drawScale,mesh:drawMesh})[s.k]();
     if((tk+=dt)>.2){tk=0;stats()}
@@ -550,7 +551,7 @@ document.addEventListener('click',e=>{
   else if(d.g==='replay')G.t=0;
   else if(d.g==='restart')mReset();
   else if(d.k){G.K=+d.k;document.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',b===t))}
-  else if(d.x!==undefined){G.on[+d.x]=G.on[+d.x]?0:1;t.setAttribute('aria-pressed',!!G.on[+d.x]);stats()}
+  else if(d.x!==undefined){G.auto=false;G.on[+d.x]=G.on[+d.x]?0:1;t.setAttribute('aria-pressed',!!G.on[+d.x]);stats()}
 });
 document.addEventListener('input',e=>{if(e.target.id==='gm'){G.m=+e.target.value;mlab();stats()}});
 document.addEventListener('keydown',e=>{if($('guide').hidden||e.target.matches('input'))return;if(e.key==='ArrowRight')load(i+1);if(e.key==='ArrowLeft')load(i-1)});
