@@ -367,7 +367,7 @@ const fmt=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?Math.round(n/1e3)+'k':n>=1e3?(
 const TH=10,RB=50,CEIL=5000,BCAP=100000;
 const C={inv:'#6bb7ff',bill:'#c58bff',ship:'#ffcf6b',api:'#00c895',req:'#e8f1f4',ok:'#00c895',bad:'#ff5a5f',box:'#16303d',edge:'#2c4a58',mute:'#9fb2ba',brk:'#123a33',acc:'#00c895'};
 const SC=[
- {id:'1a',k:'seq',p:'API only',t:'Follow one order',n:'The order service calls the API. The API calls inventory, then billing, then shipping, and waits for each answer before it replies. One API thread is held for the whole round trip.'},
+ {id:'1a',k:'seq',p:'API only',t:'Follow one order',n:'A customer clicks Place order. The order service calls the API, and the API calls inventory, then billing, then shipping, waiting for each answer before it replies. On a good day the customer sees their confirmation in about 122 ms, which feels instant. Behind it, one API thread is held for the whole round trip.'},
  {id:'1b',k:'gantt',p:'API only',t:'A normal peak',peak:40,n:'Each row is one of the API’s 10 threads; each bar is one order and its three calls. As traffic climbs to a normal 40 orders/s, billing gets busier and slower, so the purple part of each bar stretches. A thread is still free for every order.'},
  {id:'1c',k:'gantt',p:'API only',t:'An over-peak day',peak:100,n:'At 100 orders/s billing is past its limit and its response time climbs steeply. Every order holds its thread longer, so all 10 are held. New orders find no free thread and are rejected back to the order service.'},
  {id:'2a',k:'gantt',p:'API then broker',t:'Same over-peak, broker behind the API',peak:100,brk:1,n:'The API now only hands each order to the broker, about 3 ms. Threads sit almost idle and nothing is rejected. Billing is fed at the 50/s it handles best, so each call stays at 60 ms. Its queue takes the excess, and even at the worst of the peak an order reaches billing only a few seconds late.'},
@@ -401,20 +401,25 @@ function arrow(x1,y,x2,p,col,lab){
 }
 
 /* 1a: sequence diagram */
-const STEPS=[[0,1,'POST /order','req'],[1,2,'reserve stock','req'],[2,1,'200 OK · 20 ms','ok',20],[1,3,'charge card','req'],[3,1,'200 OK · 60 ms','ok',60],[1,4,'book courier','req'],[4,1,'200 OK · 40 ms','ok',40],[1,0,'201 Created · 122 ms total','ok',2]];
-function seqEv(){let t=.5;return STEPS.map(s=>{const st=t+(s[3]==='ok'?s[4]*.035:.3);t=st+1;return{st,en:t}})}
+const STEPS=[[0,1,'Place order','req'],[1,2,'POST /order','req'],[2,3,'reserve stock','req'],[3,2,'200 OK · 20 ms','ok',20],[2,4,'charge card','req'],[4,2,'200 OK · 60 ms','ok',60],[2,5,'book courier','req'],[5,2,'200 OK · 40 ms','ok',40],[2,1,'201 Created','ok',2],[1,0,'Order confirmed ✓','ok',0]];
+function seqEv(){let t=.5;return STEPS.map(s=>{const st=t+(s[3]==='ok'?s[4]*.035:.3);t=st+.9;return{st,en:t}})}
 function drawSeq(){
-  const ev=G.ev,end=ev[ev.length-1].en;if(G.t>end+3.5)G.t=0;
-  const nm=W<600?['Orders','API','Inventory','Billing','Shipping']:['Order service','API','Inventory','Billing','Shipping'];
-  const xs=nm.map((_,j)=>W*(.1+j*.2)),top=34,bw=Math.min(120,W*.18),Y=k=>top+48+k*(H-top-90)/7.4;
-  nm.forEach((n,j)=>{line([[xs[j],top+20],[xs[j],H-14]],'#2c4a58',1,[4,5]);box(xs[j],top,bw,36,n,'',j===1?{f:C.brk,e:C.acc}:{})});
-  if(G.t>ev[0].en){const y2=G.t>ev[7].st?Y(7):Y(Math.min(7,ev.findIndex(e=>e.st>G.t)-1)+.5);cx.fillStyle='#00c89533';cx.fillRect(xs[1]-7,Y(0),14,Math.max(0,y2-Y(0)));if(W>=600)txt('thread held',xs[1]-14,(Y(0)+y2)/2,{a:'right',z:12,c:C.acc})}
-  STEPS.forEach(([a,b,lab,kind,ms],k)=>{
+  const ev=G.ev,N=STEPS.length,end=ev[N-1].en;if(G.t>end+4.5)G.t=0;
+  const nm=W<600?['Customer','Orders','API','Inv.','Billing','Ship.']:['Customer','Order service','API','Inventory','Billing','Shipping'];
+  const xs=nm.map((_,j)=>W*(.09+j*.164)),top=34,bw=Math.min(112,W*.15),Y=k=>top+46+k*(H-top-110)/(N-.6);
+  nm.forEach((n,j)=>{line([[xs[j],top+20],[xs[j],H-14]],'#2c4a58',1,[4,5]);box(xs[j],top,bw,36,n,'',j===2?{f:C.brk,e:C.acc}:j===0?{e:'#e8f1f4'}:{})});
+  const hold=(i0,i1,x,col)=>{if(G.t<=ev[i0].en)return;const y2=G.t>ev[i1].st?Y(i1):Y(Math.min(i1,ev.findIndex(e=>e.st>G.t)-1)+.5);cx.fillStyle=col;cx.fillRect(x-7,Y(i0),14,Math.max(0,y2-Y(i0)));return y2};
+  hold(0,N-1,xs[0],'#e8f1f422');
+  const y2=hold(1,N-2,xs[2],'#00c89533');if(y2&&W>=600)txt('thread held',xs[2]-14,(Y(1)+y2)/2,{a:'right',z:12,c:C.acc});
+  let ms=0;
+  STEPS.forEach(([a,b,lab,kind,w],k)=>{
     const e=ev[k],col=kind==='ok'?C.ok:C.req;
-    if(kind==='ok'&&k<7&&G.t>ev[k-1].en){const wEnd=Math.min(G.t,e.st);const y1=Y(k-1),y2=wEnd>=e.st?Y(k):Y(k-1)+(Y(k)-Y(k-1))*Math.max(0,(wEnd-ev[k-1].en)/(e.st-ev[k-1].en));cx.fillStyle=(a===3?C.bill:a===2?C.inv:C.ship)+'55';cx.fillRect(xs[a]-7,y1,14,y2-y1);if(G.t<e.st)txt('working '+ms+' ms',xs[a]+12,(y1+y2)/2,{a:'left',z:12,c:C.mute})}
+    if(kind==='ok'&&k>0){const p=Math.max(0,Math.min(1,(G.t-ev[k-1].en)/Math.max(1e-6,e.st-ev[k-1].en)));ms+=w*p;
+      if(a>=3&&G.t>ev[k-1].en){const y1=Y(k-1),yb=y1+(Y(k)-y1)*p;cx.fillStyle=(a===4?C.bill:a===3?C.inv:C.ship)+'55';cx.fillRect(xs[a]-7,y1,14,yb-y1);if(G.t<e.st)txt('working '+w+' ms',xs[a]+12,(y1+yb)/2,{a:'left',z:12,c:C.mute})}}
     if(G.t>=e.st)arrow(xs[a],Y(k),xs[b],Math.min(1,(G.t-e.st)/(e.en-e.st)),col,lab);
   });
-  if(G.t>end)txt('The order service waited 122 ms. One API thread was held the whole time.',W/2,H-24,{b:1,z:W<600?12:15,c:C.acc});
+  if(G.t>ev[0].en&&G.t<=end)txt('Customer waiting '+Math.round(ms)+' ms',8,Y(N-1)+26,{a:'left',b:1,z:13,c:'#e8f1f4'});
+  if(G.t>end){const z=W<600?12:15;txt('The customer saw “Order confirmed” in about 122 ms. On a good day, that feels instant.',W/2,Y(N-1)+26,{b:1,z,c:'#e8f1f4'});txt('Behind it, one API thread was held the whole time.',W/2,Y(N-1)+50,{b:1,z,c:C.acc})}
 }
 
 /* 1b, 1c, 2a: thread timeline */
@@ -516,7 +521,7 @@ function load(k){
 function mlab(){$('gml').textContent=`Load ×${MULT[G.m]} · ${fmt(40*MULT[G.m])} orders/s`}
 function stats(){
   const s=SC[i];let r=[];
-  if(s.k==='seq')r=[['Calls in the chain','3'],['Order service waits','122 ms'],['API thread held','122 ms']];
+  if(s.k==='seq')r=[['Customer waits (feels instant)','122 ms'],['Calls in the chain','3'],['API thread held','122 ms']];
   else if(s.k==='gantt')r=[['Orders/s now',Math.round(M.lam)],['Order service waits',Math.round(M.lastS)+' ms'],['Threads in use',(M.busy||0)+' of '+TH,M.busy>=TH],['Rejected',M.nRej,M.nRej>0]].concat(s.brk?[['Billing behind by',M.beh>.07?M.beh.toFixed(1)+' s':'60 ms'],['Most behind today',(M.behMax||.06).toFixed(1)+' s']]:[['Billing responds in',Math.round(M.lb||60)+' ms',(M.lb||0)>150]]);
   else if(s.k==='scale'){const rate=40*MULT[G.m],acc=Math.min(rate,CEIL);r=[['Orders/s',fmt(rate)],['Accepted/s',fmt(acc)],['Rejected/s',fmt(rate-acc),rate>CEIL],['Gateway pool in use',Math.round(acc/CEIL*100)+'%',rate>=CEIL],['Order service waits','3 ms']]}
   else{const L=streams(),tot=L.reduce((a,x)=>a+x.r,0);r=[['Streams',L.length],['Events/s',fmt(tot)],['Orders delivered/s','40'],['Order service waits','3 ms']]}
