@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flow builder</title>
+<meta name="claude:search" content="A guided demo and sandbox comparing three integration patterns for orders: an API calling inventory, billing and shipping in turn, an API in front of an event broker, and an event broker alone. Scenes show a sequence diagram of one order, API threads filling up and rejecting orders at peak, queues absorbing a peak, scaling headroom, and store point-of-sale feeds pushed across a regional broker mesh. Similar to a systems design explainer or the shock absorber pattern.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1419);--ink:light-dark(#0b1f2a,#e8f1f4);--mute:light-dark(#51636c,#9fb2ba);--line:light-dark(#d6e0e4,#22343c);--acc:#00c895;--bad:#ff5a5f;--board:#0d1b24}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:20px 16px 40px}
+button,input{font:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+h2{font-size:22px;line-height:1.2;margin:0 0 10px}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 6px;font-weight:800}
+.lede{font-size:18px;margin:0 0 14px;max-width:70ch}
+.bar1{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.pick,.ctl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pick button,.ctl button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:none;color:var(--ink)}
+.pick button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#04221a;font-weight:600}
+.clock{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;min-width:3.2em;text-align:right}
+</style>
+<h1>Flow builder</h1>
+<style>
+.gtabs{display:flex;gap:6px;margin:4px 0 16px}
+.gtabs button,.gnav button,.gctl button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:none;color:var(--ink)}
+.gtabs button[aria-pressed=true],.gctl button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.gnav{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
+.gnav .sc{padding:0 12px}
+.gnav .sc[aria-current=step]{background:var(--acc);border-color:var(--acc);color:#04221a;font-weight:600}
+.gnav .sp{flex:1}
+.gtxt{margin-bottom:12px}
+.gtxt .k{font-size:14px;color:var(--mute);font-weight:600}
+.gtxt h2{font-size:clamp(24px,3.4vw,34px);line-height:1.1;margin:2px 0 6px}
+.gtxt p{margin:0;max-width:75ch;font-size:17px}
+.stage{position:relative;background:var(--board);border-radius:14px;height:clamp(400px,60vh,560px);overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.swrap{overflow-x:auto;border-radius:14px}.stage.wide{min-width:780px}
+.gctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.gctl label{font-weight:600;min-width:13em}
+.gctl input[type=range]{flex:1 1 220px;accent-color:var(--acc);min-height:44px}
+.gs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px;margin-top:14px}
+.gs div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.gs span{display:block;font-size:13px;color:var(--mute)}
+.gs b{font-size:24px;font-variant-numeric:tabular-nums}
+.gs b.bad{color:var(--bad)}
+</style>
+<nav class="gtabs" aria-label="Mode"><button data-tab="guide" aria-pressed="true">Guided demo</button><button data-tab="free" aria-pressed="false">Free play</button></nav>
+<section id="guide">
+  <div class="gnav"><div id="gsc" style="display:flex;gap:6px;flex-wrap:wrap"></div><span class="sp"></span><button id="gb">Back</button><button id="gn">Next</button></div>
+  <div class="gtxt"><span class="k" id="gk"></span><h2 id="gt"></h2><p id="gp"></p></div>
+  <div class="swrap"><div class="stage" id="stg"><canvas id="gc"></canvas></div></div>
+  <div class="gctl" id="gctl"></div>
+  <div class="gs" id="gs"></div>
+  <p class="note">Illustrative numbers, chosen to show the trade-offs. They are not benchmark results or product limits.</p>
+</section>
+<section id="free" hidden>
+<p class="lede">An order service sends orders to inventory, billing and shipping through a day of peaks and troughs. Pick a pattern and watch what happens when traffic outruns the slowest system.</p>
+<div class="bar1">
+  <div class="pick" id="pick" role="group" aria-label="Pattern"></div>
+  <div class="ctl">
+    <span class="clock" id="clock">00:00</span>
+    <button id="play">Pause</button>
+    <button id="spd">1×</button>
+    <button id="rst">Restart day</button>
+  </div>
+</div>
+
+<style>
+.board{position:relative;background:var(--board);border-radius:14px;height:clamp(340px,52vh,480px);overflow:hidden;color:#e8f1f4}
+.board canvas{position:absolute;inset:0;width:100%;height:100%}
+.node{position:absolute;transform:translate(-50%,-50%);background:#16303d;border:1px solid #2c4a58;border-radius:10px;padding:6px 10px;font-size:14px;font-weight:600;text-align:center;max-width:22%;line-height:1.2}
+.node small{display:block;font-weight:400;color:#9fb2ba;font-size:13px}
+.node.mid{background:#123a33;border-color:var(--acc)}
+.ths{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;max-width:84px;margin:5px auto 0}.ths i{width:9px;height:9px;border-radius:2px;background:#2c4a58}.ths i.on{background:var(--acc)}.ths.full i.on{background:var(--bad)}
+.brk{position:absolute;transform:translateX(-50%);top:8%;bottom:12%;width:min(190px,24%);border:1px solid var(--acc);background:#123a33;border-radius:12px;padding:6px;text-align:center;font-size:14px;font-weight:600;display:flex;align-items:flex-start;justify-content:center}
+@media(max-width:600px){.tl{font-size:12px}.brk{font-size:12px}}
+.tank{position:absolute;transform:translate(-50%,-50%);width:min(150px,19%);height:18px;border:2px solid #4b6b78;border-radius:5px;overflow:hidden;background:#0a141a}
+.tank i{position:absolute;left:0;top:0;bottom:0;transition:width .15s}
+.tl{position:absolute;transform:translateX(-50%);font-size:13px;line-height:1.2;text-align:center;white-space:nowrap;color:#cfe0e6}
+</style>
+<div class="board" id="board"><canvas id="cv"></canvas></div>
+<p class="note" id="cap"></p>
+
+<style>
+.live{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px;margin-top:18px}
+.row{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:6px 0;font-size:15px}
+.row b{font-variant-numeric:tabular-nums;text-align:right}
+.bad{color:var(--bad)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:7px 8px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n{font-variant-numeric:tabular-nums}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+</style>
+<div class="live">
+  <section><h2>Order service</h2><div id="osv"></div></section>
+  <section><h2>Target systems</h2><div class="scroll"><table id="tgt"></table></div></section>
+</div>
+
+<style>
+.day{margin-top:20px;border:1px solid var(--line);border-radius:14px;padding:12px}
+.day canvas{display:block;width:100%;height:240px}
+.key{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin-bottom:6px}
+.key b{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px}
+</style>
+<section class="day">
+  <div class="key" id="key"></div>
+  <canvas id="ch"></canvas><span id="pm" style="color:var(--mute)" hidden></span><span id="pl" style="color:var(--line)" hidden></span>
+</section>
+<p class="note">Sample scenario. Rates, latencies and thread counts are illustrative, chosen to show the trade-offs. They are not benchmark results.</p>
+
+<style>
+.prof{display:grid;gap:8px;max-width:640px}
+.prof label{display:grid;grid-template-columns:minmax(0,1fr) 7em 7em;gap:8px;align-items:center;font-size:15px}
+.prof input{width:100%;min-height:44px;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--ink)}
+.prof .h{font-size:13px;color:var(--mute)}
+</style>
+<section style="margin-top:24px">
+  <h2>Profiles</h2>
+  <div class="prof" id="prof"></div>
+  <p class="note">Any change restarts the day and updates the comparison below.</p>
+</section>
+
+<style>
+.cmp{margin-top:28px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:16px}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card h3{margin:0 0 6px;font-size:18px}
+.card ul{margin:0;padding-left:18px}
+.card li{margin:4px 0}
+.card .p{color:var(--acc);font-weight:600}
+</style>
+<section class="cmp">
+  <h2>The same day, three patterns</h2>
+  <div class="scroll"><table id="cmp"></table></div>
+  <div class="cards" id="cards"></div>
+</section>
+</section>
+</main>
+
+<script>
+{
+const P=[
+  {n:'API only',k:'api'},
+  {n:'API then broker',k:'apib'},
+  {n:'Broker only',k:'brk'}
+];
+const COL=['#6bb7ff','#c58bff','#ffcf6b'];
+const D={threads:10,apiMs:2,enqMs:2,tg:[{n:'Inventory',r:150,l:20},{n:'Billing',r:50,l:60},{n:'Shipping',r:80,l:40}]};
+const CARDS=[
+  {t:'API only',good:['Simple: one synchronous call, one answer.','The order service knows every system succeeded before it replies.','Full control in the API gateway: auth, rate limits, audit.'],bad:['Every order waits for the whole chain, so response time is the sum of all three systems.','The slowest system sets the pace. Its back pressure turns into rejected orders at the peaks.','Adding a fourth system adds latency and another way to fail.']},
+  {t:'API then broker',good:['Keeps the API gateway in front for control and governance.','The API only hands the order to the broker, so it answers in milliseconds.','Queues absorb the peaks; nothing is rejected while the gateway has headroom.'],bad:['The answer is "accepted", not "done". Completion comes later, as events.','The gateway still has a ceiling; at very high volume it becomes the limit.','Two components to run instead of one.']},
+  {t:'Broker only',good:['Fastest path in: publish and move on.','Each system drains its own queue at its own pace.','Fits fan-in, such as IoT: a fast queue at the edge rather than API gateways everywhere.'],bad:['No API gateway in the path, so access control and governance move to the broker.','The answer is "accepted", not "done", as with API then broker.','Teams used to request and reply need to think in events.']}
+];
+const $=id=>document.getElementById(id);
+const fmt=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(n>=1e4?0:1)+'k':Math.round(n)+'';
+const dur=s=>s<1?'none':s<60?Math.round(s)+'s':s<3600?Math.round(s/60)+'m':Math.floor(s/3600)+'h '+Math.round(s%3600/60)+'m';
+const hhmm=h=>String(Math.floor(h)%24).padStart(2,'0')+':'+String(Math.floor(h%1*60)).padStart(2,'0');
+const ms=v=>v<1000?Math.round(v)+' ms':dur(v/1000);
+let capBase='',pat=0,C=structuredClone(D),S,run=true,speed=1;
+
+const rate=h=>(15+[[8.5,1,40],[12.5,.5,85],[18.5,1.2,50]].reduce((s,[c,w,a])=>s+a*Math.exp(-((h-c)**2)/(2*w*w)),0))*(1+.08*Math.sin(h*7.3)*Math.sin(h*2.9+1));
+const apiCap=()=>Math.min(C.threads/((C.apiMs+C.tg.reduce((a,t)=>a+t.l,0))/1000),...C.tg.map(t=>t.r));
+
+function fresh(){return{h:0,q:C.tg.map(()=>0),tot:0,rej:0,maxAck:0,maxQ:C.tg.map(()=>0),maxW:C.tg.map(()=>0),clear:0,hist:[],cur:null,done:false}}
+function step(s,p,dh){
+  let n=Math.ceil(dh/.01);const d=dh/n;
+  while(n--&&!s.done){
+    s.h=Math.min(24,s.h+d);const sec=d*3600,r=rate(s.h);
+    let acc,ack;
+    if(p===0){acc=Math.min(r,apiCap());ack=C.apiMs+C.tg.reduce((a,t)=>a+t.l,0)}
+    else if(p===1){acc=Math.min(r,C.threads/(C.enqMs/1000));ack=C.enqMs+1}
+    else{acc=r;ack=1}
+    const out=C.tg.map((t,i)=>{
+      if(p===0)return acc;
+      let q=s.q[i]+(acc-t.r)*sec;if(q<0)q=0;s.q[i]=q;
+      s.maxQ[i]=Math.max(s.maxQ[i],q);s.maxW[i]=Math.max(s.maxW[i],q/t.r);
+      return q>0?t.r:Math.min(acc,t.r);
+    });
+    if(s.q.some(q=>q>0))s.clear=s.h;
+    s.tot+=r*sec;s.rej+=(r-acc)*sec;s.maxAck=Math.max(s.maxAck,ack);
+    s.cur={r,acc,ack,out};
+    s.hist.push([s.h,r,acc,...s.q]);
+    if(s.h>=24)s.done=true;
+  }
+}
+function reset(){S=fresh();S.intro=!still;done1=0;dots=[];run=true;$('play').textContent=S.intro?'Start the day':'Pause'}
+
+function compare(){
+  const rows=P.map((p,i)=>{const s=fresh();while(!s.done)step(s,i,1);
+    const w=Math.max(...s.maxW),qi=s.maxW.indexOf(w);
+    return[p.n,s.rej,s.tot,s.maxAck,w,qi,s]});
+  $('cmp').innerHTML=`<thead><tr><th>Pattern</th><th>Orders rejected</th><th>Order service waits</th><th>Longest wait in a queue</th><th>All caught up by</th></tr></thead><tbody>`+
+    rows.map(([n,rej,tot,ack,w,qi,s],i)=>`<tr><td><b>${i+1} · ${n}</b></td><td class="n ${rej>=1?'bad':''}">${fmt(rej)} (${(rej/tot*100).toFixed(1)}%)</td><td class="n">${ms(ack)}</td><td class="n">${i?`${dur(w)} (${C.tg[qi].n})`:'no queues'}</td><td class="n">${i?(s.clear?hhmm(s.clear):'never queued'):'–'}</td></tr>`).join('')+'</tbody>';
+}
+function cards(){
+  $('cards').innerHTML=CARDS.map((c,i)=>`<div class="card"><h3>${i+1} · ${c.t}</h3><p class="p" style="margin:0">Gains</p><ul>${c.good.map(x=>`<li>${x}</li>`).join('')}</ul><p class="p bad" style="margin:8px 0 0">Compromises</p><ul>${c.bad.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('');
+}
+function prof(){
+  $('prof').innerHTML=`<label class="h"><span>Target system</span><span>Throughput /s</span><span>Latency ms</span></label>`+
+    C.tg.map((t,i)=>`<label><span><i class="sw" style="background:${COL[i]}"></i>${t.n}</span><input type="number" min="1" id="r${i}" value="${t.r}" aria-label="${t.n} throughput per second"><input type="number" min="0" id="l${i}" value="${t.l}" aria-label="${t.n} latency in milliseconds"></label>`).join('')+
+    `<label><span>API threads</span><input type="number" min="1" id="th" value="${C.threads}" aria-label="API threads"><span></span></label>`;
+}
+
+/* geometry */
+const SRC=[.11,.55],TY=[.22,.52,.82],TX=.885;
+function layout(){
+  if(pat===0)return{api:[.42,.55]};
+  if(pat===1)return{api:[.27,.55],bx:.58};
+  return{bx:.45};
+}
+function render(){
+  $('pick').innerHTML=P.map((p,i)=>`<button aria-pressed="${i===pat}" data-p="${i}">${i+1} · ${p.n}</button>`).join('');
+  const b=$('board'),g=layout();
+  b.querySelectorAll('.node,.tank,.tl,.brk').forEach(e=>e.remove());
+  const add=h=>b.insertAdjacentHTML('beforeend',h),at=([x,y])=>`left:${x*100}%;top:${y*100}%`;
+  add(`<div class="node" style="${at(SRC)}">Order service<small id="srate">–</small></div>`);
+  if(g.api)add(`<div class="node mid" style="${at(g.api)}">API<small>${C.threads} threads</small><span class="ths" id="ths">${'<i></i>'.repeat(Math.min(C.threads,20))}</span></div>`);
+  if(g.bx)add(`<div class="brk" style="left:${g.bx*100}%">Event broker</div>`);
+  C.tg.forEach((t,i)=>{
+    add(`<div class="node" style="${at([TX,TY[i]])}">${t.n}<small>${t.r}/s · ${t.l} ms</small></div>`);
+    if(g.bx){const x=g.bx*100,y=TY[i]*100;add(`<div class="tl" id="tq${i}" style="left:${x}%;top:calc(${y}% + 13px)">${t.n} · 0</div><div class="tank" id="tk${i}" style="left:${x}%;top:${y}%"><i style="background:${COL[i]}"></i></div>`)}
+  });
+  capBase=(pat===0?'The API calls inventory, then billing, then shipping, and holds a thread until each answers. White: request. Green: success coming back. Red: rejected order.':'White: order in. Green: ack back to the order service. Each system has its own queue on the broker; bars use a log scale, so 10 and 100,000 messages both stay readable.');
+  $('key').innerHTML=`<span><b style="background:var(--mute)"></b>Orders sent</span><span><b style="background:var(--acc)"></b>Orders accepted</span>`+(pat?C.tg.map((t,i)=>`<span><b style="background:${COL[i]}"></b>${t.n} queue (log)</span>`).join(''):`<span><b style="background:var(--bad)"></b>Rejected</span>`);
+}
+
+function live(){
+  $('clock').textContent=hhmm(S.h);
+  const c=S.cur;
+  const n=C.threads;let busy=0;
+  if(S.intro)busy=new Set(dots.filter(o=>o.th).map(o=>o.id)).size;
+  else if(c)busy=pat===0?Math.min(n,n*c.acc/apiCap()):pat===1?c.acc*C.enqMs/1000:0;
+  const full=pat===0&&!S.intro&&busy>=n-.5;
+  const ths=$('ths');if(ths){const m=ths.children.length,on=Math.round(busy/n*m)||(busy>0?1:0);[...ths.children].forEach((e,i)=>e.classList.toggle('on',i<on));ths.classList.toggle('full',full)}
+  $('cap').textContent=(S.intro?'Slow motion: one order at a time. The day starts after two orders. ':'')+capBase;
+  $('srate').textContent=c?Math.round(c.r)+' orders/s':'–';
+  const rp=S.tot?S.rej/S.tot*100:0;
+  $('osv').innerHTML=[
+    ['Sending now',c?Math.round(c.r)+'/s':'–',0],
+    ['Accepted now',c?Math.round(c.acc)+'/s':'–',c&&c.acc<c.r-.5],
+    ['Rejected today',S.tot?`${fmt(S.rej)} (${rp.toFixed(1)}%)`:'–',S.rej>=1],
+    ['Waits for an answer',c?ms(c.ack):'–',0],
+    ['API threads busy',pat===2?'no API':(busy>0&&busy<1?'under 1':Math.round(busy))+' of '+C.threads,full]
+  ].map(([a,v,bad])=>`<div class="row"><span>${a}</span><b class="${bad?'bad':''}">${v}</b></div>`).join('');
+  $('tgt').innerHTML=`<thead><tr><th>System</th><th>Receiving</th><th>Queued</th><th>Wait now</th><th>Status</th></tr></thead><tbody>`+C.tg.map((t,i)=>{
+    const q=S.q[i],inn=c?c.acc:0,st=pat===0?(c&&c.acc<c.r-.5?'back pressure':'keeping up'):q<1?'keeping up':inn>t.r?'growing +'+Math.round(inn-t.r)+'/s':'empty in '+dur(q/(t.r-inn));
+    return`<tr><td><i class="sw" style="background:${COL[i]}"></i>${t.n}</td><td class="n">${c?Math.round(c.out[i]):0}/s</td><td class="n">${pat?fmt(q):'–'}</td><td class="n">${pat?dur(q/t.r):'–'}</td><td class="${st.startsWith('back')||st.startsWith('grow')?'bad':''}">${st}</td></tr>`}).join('')+'</tbody>';
+  if(pat)C.tg.forEach((t,i)=>{const k=$('tk'+i);if(!k)return;k.firstChild.style.width=Math.min(100,Math.log10(1+S.q[i])/6*100)+'%';$('tq'+i).textContent=t.n+' · '+fmt(S.q[i])});
+}
+
+const cv=$('cv'),cx=cv.getContext('2d'),ch=$('ch'),hx=ch.getContext('2d');
+const fit=(c,x)=>{const d=devicePixelRatio||1;c.width=c.clientWidth*d;c.height=c.clientHeight*d;x.setTransform(d,0,0,d,0,0)};
+const ro=new ResizeObserver(()=>{fit(cv,cx);fit(ch,hx)});ro.observe(cv);ro.observe(ch);
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let dots=[],acc=0,last=performance.now(),tick=1,oid=0,done1=0;
+const IN=.55,ACK=.49,REJ=.61,GRN='#00c895',REQ='#e8f1f4',OFF=.03,o2=([x,y])=>[x,y+OFF];
+const mk=(p,d,c,o)=>Object.assign({p,d,c,f:0},o||{});
+function chain(seq,j,k,id,after){
+  const [p,d,c,th]=seq[j];
+  return mk(p,d*k,c,{id,th,n:j+1<seq.length?()=>[chain(seq,j+1,k,id,after)]:after});
+}
+function order(rej,k){
+  const g=layout(),id=++oid,sx=SRC[0],T=i=>[TX,TY[i]],seq=[];
+  if(pat===0){
+    const A=g.api;
+    seq.push([[SRC,A],.9,REQ,0]);
+    if(rej)seq.push([[[A[0],REJ],[sx,REJ]],.9,'#ff5a5f',0]);
+    else{
+      C.tg.forEach((t,i)=>seq.push([[A,T(i)],.5,REQ,1],[[T(i),T(i)],.25+t.l/60,REQ,1],[[o2(T(i)),o2(A)],.5,GRN,1]));
+      seq.push([[[A[0],ACK],[sx,ACK]],.9,GRN,0]);
+    }
+    return chain(seq,0,k,id);
+  }
+  const E=[g.bx-.07,IN];
+  const pre=pat===1?[[[SRC,g.api],.8,REQ,0],[[g.api,E],.6,REQ,1]]:[[[SRC,E],1,REQ,0]];
+  const fan=()=>[mk([E,[E[0],ACK],[sx,ACK]],1.1*k,GRN,{id}),...C.tg.map((t,i)=>chain([[[E,[g.bx,TY[i]]],.7,COL[i],0],[[[g.bx,TY[i]],T(i)],.8,COL[i],0],[[T(i),T(i)],.25+t.l/60,COL[i],0]],0,k,id))];
+  return chain(pre,0,k,id,fan);
+}
+function lanes(){
+  const g=layout(),sx=SRC[0],L=[];
+  if(pat===0){const A=g.api;L.push([[SRC,A],'#2c5a52'],[[[A[0],ACK],[sx,ACK]],'#1f6b52',1],[[[A[0],REJ],[sx,REJ]],'#7a3a40',1]);C.tg.forEach((t,i)=>L.push([[A,[TX,TY[i]]],'#2c5a52'],[[o2(A),o2([TX,TY[i]])],'#1f6b52',1]))}
+  else{const E=[g.bx-.07,IN];L.push([pat===1?[SRC,g.api,E]:[SRC,E],'#2c5a52'],[[E,[E[0],ACK],[sx,ACK]],'#1f6b52',1]);C.tg.forEach((t,i)=>L.push([[[g.bx,TY[i]],[TX,TY[i]]],'#2c5a52']))}
+  return L;
+}
+function pos(p,f){const n=p.length-1,s=Math.min(n-1e-6,f*n),i=Math.floor(s),u=s-i;return[p[i][0]+(p[i+1][0]-p[i][0])*u,p[i][1]+(p[i+1][1]-p[i][1])*u]}
+function board(dt){
+  const W=cv.clientWidth,H=cv.clientHeight,c=S.cur;
+  cx.clearRect(0,0,W,H);cx.lineWidth=2;
+  for(const [p,col,dash] of lanes()){cx.setLineDash(dash?[3,5]:[]);cx.strokeStyle=col;cx.beginPath();p.forEach(([x,y],j)=>j?cx.lineTo(x*W,y*H):cx.moveTo(x*W,y*H));cx.stroke()}
+  cx.setLineDash([]);cx.font='12px Figtree,system-ui';
+  const lx=(SRC[0]+.07)*W;cx.fillStyle='#5fbf9a';cx.fillText('ack',lx,ACK*H-6);
+  if(pat===0){cx.fillStyle='#ff8a8e';cx.fillText('rejected',lx,REJ*H+15)}
+  if(run&&!still){
+    if(S.intro){if(!dots.length){if(done1>=2){S.intro=false;$('play').textContent='Pause'}else{dots.push(order(false,1));done1++}}}
+    else if(c&&dots.length<160){acc+=dt*Math.min(6,1+c.r/15);while(acc>=1){acc--;dots.push(order(pat===0&&Math.random()<(c.r-c.acc)/c.r,.35))}}
+    dots=dots.flatMap(o=>(o.f+=dt/o.d)>=1?(o.n?o.n():[]):[o]);
+  }
+  for(const o of dots){const[x,y]=pos(o.p,Math.min(o.f,.999));cx.beginPath();cx.arc(x*W,y*H,4.5,0,7);cx.fillStyle=o.c;cx.fill()}
+}
+function chart(){
+  const W=ch.clientWidth,H=ch.clientHeight,mute=getComputedStyle($('pm')).color,line=getComputedStyle($('pl')).color;
+  hx.clearRect(0,0,W,H);
+  const l=36,r=W-8,top=8,mid=H*.52,qt=mid+16,qb=H-18,X=h=>l+(r-l)*h/24;
+  let ym=0;for(let h=0;h<=24;h+=.05)ym=Math.max(ym,rate(h));ym*=1.1;
+  const Y=v=>mid-(mid-top)*v/ym,Q=q=>qb-(qb-qt)*Math.min(1,Math.log10(1+q)/6);
+  hx.font='12px Figtree,system-ui';hx.lineWidth=1;hx.strokeStyle=line;hx.fillStyle=mute;
+  for(let h=0;h<=24;h+=6){hx.beginPath();hx.moveTo(X(h),top);hx.lineTo(X(h),qb);hx.stroke();hx.fillText(hhmm(h),Math.min(X(h),r-30),H-3)}
+  hx.fillText(Math.round(ym/1.1)+'/s',0,Y(ym/1.1)+4);
+  hx.beginPath();for(let h=0;h<=24;h+=.05){const y=Y(rate(h));h?hx.lineTo(X(h),y):hx.moveTo(X(h),y)}hx.strokeStyle=mute;hx.globalAlpha=.35;hx.stroke();hx.globalAlpha=1;
+  if(pat===0){const a=apiCap();hx.setLineDash([4,4]);hx.beginPath();hx.moveTo(l,Y(a));hx.lineTo(r,Y(a));hx.stroke();hx.setLineDash([]);hx.fillText('API-only ceiling '+Math.round(a)+'/s',l+4,Y(a)-4)}
+  const hs=S.hist;
+  if(hs.length){
+    hx.lineWidth=2;
+    hx.beginPath();hs.forEach(([h,s],i)=>i?hx.lineTo(X(h),Y(s)):hx.moveTo(X(h),Y(s)));hx.strokeStyle=mute;hx.stroke();
+    if(pat===0){hx.beginPath();hs.forEach(([h,s])=>hx.lineTo(X(h),Y(s)));for(let i=hs.length-1;i>=0;i--)hx.lineTo(X(hs[i][0]),Y(hs[i][2]));hx.fillStyle='#ff5a5f66';hx.fill()}
+    hx.beginPath();hs.forEach(([h,,a],i)=>i?hx.lineTo(X(h),Y(a)):hx.moveTo(X(h),Y(a)));hx.strokeStyle='#00c895';hx.stroke();
+  }
+  hx.fillStyle=mute;hx.lineWidth=1;
+  if(pat){
+    [[0,'0'],[1e2,'100'],[1e4,'10k'],[1e6,'1M']].forEach(([v,t])=>hx.fillText(t,0,Q(v)+4));
+    hx.lineWidth=2;C.tg.forEach((t,i)=>{if(!hs.length)return;hx.beginPath();hs.forEach((e,j)=>j?hx.lineTo(X(e[0]),Q(e[3+i])):hx.moveTo(X(e[0]),Q(e[3+i])));hx.strokeStyle=COL[i];hx.stroke()});
+  }else hx.fillText('No queues: anything over the ceiling is rejected.',l+4,(qt+qb)/2);
+  hx.fillStyle='#00c895';hx.fillRect(X(S.h)-1,top,2,qb-top);
+}
+function frame(now){
+  const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
+  if(run&&!S.done&&!S.intro){step(S,pat,dt*speed*24/48);if(S.done){run=false;$('play').textContent='Play again'}}
+  board(dt);
+  if((tick+=dt)>.1){tick=0;live();chart()}
+  requestAnimationFrame(frame);
+}
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.p!==undefined){pat=+t.dataset.p;dots=[];reset();render()}
+  else if(t.id==='play'){if(S.done)reset();else if(S.intro){S.intro=false;t.textContent='Pause'}else{run=!run;t.textContent=run?'Pause':'Play'}}
+  else if(t.id==='spd'){speed=speed===1?4:speed===4?16:1;t.textContent=speed+'×'}
+  else if(t.id==='rst'){dots=[];reset()}
+});
+document.addEventListener('change',e=>{
+  const t=e.target,v=Math.max(+t.min||0,+t.value||0);
+  if(t.id==='th')C.threads=Math.max(1,v);
+  else if(/^[rl]\d$/.test(t.id))C.tg[+t.id[1]][t.id[0]]=t.id[0]==='r'?Math.max(1,v):v;
+  else return;
+  reset();render();compare();
+});
+prof();cards();reset();render();compare();requestAnimationFrame(frame);
+}
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?Math.round(n/1e3)+'k':n>=1e3?(n/1e3).toFixed(1)+'k':Math.round(n)+'';
+const TH=10,RB=50,CEIL=5000,BCAP=100000;
+const C={inv:'#6bb7ff',bill:'#c58bff',ship:'#ffcf6b',api:'#00c895',req:'#e8f1f4',ok:'#00c895',bad:'#ff5a5f',box:'#16303d',edge:'#2c4a58',mute:'#9fb2ba',brk:'#123a33',acc:'#00c895'};
+const SC=[
+ {id:'1a',k:'seq',p:'API only',t:'Follow one order',n:'The order service calls the API. The API calls inventory, then billing, then shipping, and waits for each answer before it replies. One API thread is held for the whole round trip.'},
+ {id:'1b',k:'gantt',p:'API only',t:'A normal peak',peak:40,n:'Each row is one of the API’s 10 threads; each bar is one order and its three calls. As traffic climbs to a normal 40 orders/s, billing gets busier and slower, so the purple part of each bar stretches. A thread is still free for every order.'},
+ {id:'1c',k:'gantt',p:'API only',t:'An over-peak day',peak:100,n:'At 100 orders/s billing is past its limit and its response time climbs steeply. Every order holds its thread longer, so all 10 are held. New orders find no free thread and are rejected back to the order service.'},
+ {id:'2a',k:'gantt',p:'API then broker',t:'Same over-peak, broker behind the API',peak:100,brk:1,n:'The API now only hands each order to the broker, about 3 ms. Threads sit almost idle and nothing is rejected. Billing is fed at the 50/s it handles best, so each call stays at 60 ms. Its queue takes the excess, and even at the worst of the peak an order reaches billing only a few seconds late.'},
+ {id:'2b',k:'scale',p:'API then broker',t:'How far can it scale?',n:'Turn up the load. The API keeps answering in milliseconds until the gateway itself runs out of threads. Back ends drain at their own pace; sustained growth means adding consumers, not rejecting orders.'},
+ {id:'3a',k:'mesh',p:'Broker only',t:'Traffic that is pushed, not called',n:'Store point-of-sale terminals push events; they never go through an API gateway. A broker in each region takes them in, and the mesh carries them across the WAN to the systems that need them, beside the order flow.'},
+ {id:'3b',k:'mesh',p:'Broker only',t:'Many streams, one mesh',more:1,n:'Add more streams. Store sensors sit in the same stores as the POS terminals and use the same regional brokers; the other streams join at the centre. Each one is another flow on the same mesh, and the order flow keeps its 3 ms answer. The event broker does all the filtering, so each consumer receives only the events it needs: no noise, and no client-side filtering logic.'}
+];
+const EXTRA=[{n:'Web store',s:'click-stream',r:2000,to:[2],c:'#c58bff'},{n:'Pricing',s:'price updates',r:300,to:[0],c:'#ffcf6b'},{n:'Store sensors',s:'fridge temperatures',r:1000,to:[2],c:'#ff9f6b',split:['Sydney broker','Melbourne broker']}];
+const MULT=[1,2,5,10,25,50,100,125,150];
+let i=0,G,M,W=0,H=0,last=performance.now(),tk=0;
+const cv=$('gc'),cx=cv.getContext('2d');
+const ro=new ResizeObserver(()=>{const d=devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0)});ro.observe(cv);
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* drawing helpers */
+function rr(x,y,w,h,r){cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h)}
+function txt(s,x,y,o={}){cx.font=`${o.b?600:400} ${o.z||13}px Figtree,system-ui,sans-serif`;cx.fillStyle=o.c||'#e8f1f4';cx.textAlign=o.a||'center';cx.textBaseline='middle';cx.fillText(s,x,y)}
+function box(x,y,w,h,t,s,o={}){rr(x-w/2,y-h/2,w,h,9);cx.fillStyle=o.f||C.box;cx.fill();cx.strokeStyle=o.e||C.edge;cx.lineWidth=1;cx.stroke();const z=W<600?12:13;txt(t,x,s?y-8:y,{b:1,z});if(s)txt(s,x,y+9,{z:z-1,c:C.mute})}
+function line(pts,col,w,dash){cx.setLineDash(dash||[]);cx.strokeStyle=col;cx.lineWidth=w||2;cx.beginPath();pts.forEach(([x,y],j)=>j?cx.lineTo(x,y):cx.moveTo(x,y));cx.stroke();cx.setLineDash([])}
+function pipe(pts,rate,col,lab){
+  if(rate<=.01)return;const w=1.5+1.7*Math.log10(1+rate);
+  cx.globalAlpha=.25;line(pts,col,w);cx.globalAlpha=1;
+  cx.setLineDash([w*1.6,w*2.4]);cx.lineDashOffset=still?0:-G.t*Math.min(170,3.2*Math.sqrt(rate));cx.strokeStyle=col;cx.lineWidth=w;cx.beginPath();pts.forEach(([x,y],j)=>j?cx.lineTo(x,y):cx.moveTo(x,y));cx.stroke();cx.setLineDash([]);cx.lineDashOffset=0;
+  if(lab){const[a,b]=[pts[0],pts[1]];txt(lab,(a[0]+b[0])/2,(a[1]+b[1])/2-w/2-9,{z:12,c:col})}
+}
+function arrow(x1,y,x2,p,col,lab){
+  const x=x1+(x2-x1)*p;line([[x1,y],[x,y]],col,2);
+  if(p>=1){const d=Math.sign(x2-x1);cx.fillStyle=col;cx.beginPath();cx.moveTo(x2,y);cx.lineTo(x2-8*d,y-5);cx.lineTo(x2-8*d,y+5);cx.fill()}
+  else{cx.beginPath();cx.arc(x,y,6,0,7);cx.fillStyle=col;cx.fill()}
+  if(lab&&p>.15)txt(lab,(x1+x2)/2,y-11,{z:W<600?11:12,c:col})
+}
+
+/* 1a: sequence diagram */
+const STEPS=[[0,1,'POST /order','req'],[1,2,'reserve stock','req'],[2,1,'200 OK · 20 ms','ok',20],[1,3,'charge card','req'],[3,1,'200 OK · 60 ms','ok',60],[1,4,'book courier','req'],[4,1,'200 OK · 40 ms','ok',40],[1,0,'201 Created · 122 ms total','ok',2]];
+function seqEv(){let t=.5;return STEPS.map(s=>{const st=t+(s[3]==='ok'?s[4]*.035:.3);t=st+1;return{st,en:t}})}
+function drawSeq(){
+  const ev=G.ev,end=ev[ev.length-1].en;if(G.t>end+3.5)G.t=0;
+  const nm=W<600?['Orders','API','Inventory','Billing','Shipping']:['Order service','API','Inventory','Billing','Shipping'];
+  const xs=nm.map((_,j)=>W*(.1+j*.2)),top=34,bw=Math.min(120,W*.18),Y=k=>top+48+k*(H-top-90)/7.4;
+  nm.forEach((n,j)=>{line([[xs[j],top+20],[xs[j],H-14]],'#2c4a58',1,[4,5]);box(xs[j],top,bw,36,n,'',j===1?{f:C.brk,e:C.acc}:{})});
+  if(G.t>ev[0].en){const y2=G.t>ev[7].st?Y(7):Y(Math.min(7,ev.findIndex(e=>e.st>G.t)-1)+.5);cx.fillStyle='#00c89533';cx.fillRect(xs[1]-7,Y(0),14,Math.max(0,y2-Y(0)));if(W>=600)txt('thread held',xs[1]-14,(Y(0)+y2)/2,{a:'right',z:12,c:C.acc})}
+  STEPS.forEach(([a,b,lab,kind,ms],k)=>{
+    const e=ev[k],col=kind==='ok'?C.ok:C.req;
+    if(kind==='ok'&&k<7&&G.t>ev[k-1].en){const wEnd=Math.min(G.t,e.st);const y1=Y(k-1),y2=wEnd>=e.st?Y(k):Y(k-1)+(Y(k)-Y(k-1))*Math.max(0,(wEnd-ev[k-1].en)/(e.st-ev[k-1].en));cx.fillStyle=(a===3?C.bill:a===2?C.inv:C.ship)+'55';cx.fillRect(xs[a]-7,y1,14,y2-y1);if(G.t<e.st)txt('working '+ms+' ms',xs[a]+12,(y1+y2)/2,{a:'left',z:12,c:C.mute})}
+    if(G.t>=e.st)arrow(xs[a],Y(k),xs[b],Math.min(1,(G.t-e.st)/(e.en-e.st)),col,lab);
+  });
+  if(G.t>end)txt('The order service waited 122 ms. One API thread was held the whole time.',W/2,H-24,{b:1,z:W<600?12:15,c:C.acc});
+}
+
+/* 1b, 1c, 2a: thread timeline */
+function prof(pk,t){const P=[[0,5],[2,pk],[5,pk],[7,6],[9,5]];t%=9;for(let j=1;j<P.length;j++)if(t<=P[j][0]){const[a,b]=P[j-1],[c,d]=P[j];return b+(d-b)*(t-a)/(c-a)}return 5}
+function mReset(){M={t:0,next:0,th:Array(TH).fill(-1),ord:[],rej:[],q:[0,0,0],qmax:60,u:0,hist:[],nRej:0,lastS:0,lam:5}}
+function mStep(dt){
+  const s=SC[i],end=M.t+dt;
+  while(M.next<=end){
+    const t=M.next,lam=prof(s.peak,t);M.next=t+(.7+.6*Math.random())/lam;
+    const k=M.th.findIndex(b=>b<=t);
+    if(k<0){M.rej.push(t);M.nRej++;continue}
+    let segs;
+    if(s.brk)segs=[[t,t+.003,'api']];
+    else{const lb=60*Math.exp(.9*lam/RB);M.lb=lb;let x=t;segs=[['api',2],['inv',20],['bill',lb],['ship',40]].map(([c,ms])=>{const g=[x,x+ms/1000,c];x+=ms/1000;return g})}
+    const e=segs[segs.length-1][1];M.th[k]=e;M.ord.push({k,segs});M.lastS=(e-t)*1000;
+    if(s.brk)M.q=M.q.map(v=>v+1);
+  }
+  if(s.brk){const R=[150,50,80];M.q=M.q.map((v,j)=>Math.max(0,v-R[j]*dt));M.qmax=Math.max(M.qmax,...M.q);M.beh=M.q[1]/50+.06;M.behMax=Math.max(M.behMax||0,M.beh)}
+  M.t=end;M.lam=prof(s.peak,end);
+  M.busy=M.th.filter(b=>b>end).length;
+  M.u+=(M.busy/TH-M.u)*(1-Math.exp(-dt/.25));M.hist.push([end,M.u,M.lam]);while(M.hist[0][0]<end-10)M.hist.shift();
+  M.ord=M.ord.filter(o=>o.segs[o.segs.length-1][1]>end-3);M.rej=M.rej.filter(x=>x>end-3);
+}
+function drawGantt(){
+  const s=SC[i],gx=W<600?54:80,gr=W-16,top=40,rb=s.brk?H*.47:H*.6,rh=(rb-top)/(TH+1),win=2.4,X=t=>gx+(gr-gx)*(t-(M.t-win))/win;
+  txt('API threads · last 2.4 s of traffic, slowed down',gx,18,{a:'left',z:12,c:C.mute});
+  const lg=[['API',C.api],['Inventory',C.inv],['Billing',C.bill],['Shipping',C.ship]];if(W>=600)lg.forEach(([n,c],j)=>{const x=gr-(4-j)*92;cx.fillStyle=c;cx.fillRect(x,13,10,10);txt(n,x+15,18,{a:'left',z:12,c:C.mute})});
+  for(let r=0;r<=TH;r++){const y=top+r*rh;cx.fillStyle=r===TH?'#2a1518':r%2?'#10222c':'#0f1f28';cx.fillRect(gx,y,gr-gx,rh-1);txt(r===TH?'Rejected':(W<600?'T':'Thread ')+(r+1),gx-8,y+rh/2,{a:'right',z:W<600?11:12,c:r===TH?C.bad:C.mute})}
+  for(const o of M.ord){const y=top+o.k*rh;for(const[a,b,c]of o.segs){const x1=Math.max(gx,X(a)),x2=Math.min(gr,X(Math.min(b,M.t)));if(x2<gx||b<a)continue;cx.fillStyle=C[c];cx.fillRect(x1,y+2,Math.max(2,x2-x1),rh-5)}}
+  cx.fillStyle=C.bad;for(const t of M.rej){const x=X(t);if(x>=gx)cx.fillRect(x-1.5,top+TH*rh+3,3,rh-6)}
+  let cy0=rb+18;
+  if(s.brk){
+    const R=[150,50,80],nm=['Inventory','Billing','Shipping'],cl=[C.inv,C.bill,C.ship],qh=(H*.73-rb-14)/3;
+    txt('Queues on the broker',gx,rb+10,{a:'left',z:12,c:C.mute});
+    nm.forEach((n,j)=>{const y=rb+18+j*qh,q=M.q[j],bw=(gr-gx)*.55;txt(n,gx-8,y+qh/2,{a:'right',z:12,c:C.mute});cx.fillStyle='#0a141a';cx.fillRect(gx,y+4,bw,qh-10);cx.fillStyle=cl[j];cx.fillRect(gx,y+4,bw*Math.min(1,q/M.qmax),qh-10);
+      txt(`${Math.round(q)} waiting · in ${Math.round(M.lam)}/s · out ${Math.round(q>0?R[j]:Math.min(R[j],M.lam))}/s · ${q>=1?(q/R[j]+[.02,.06,.04][j]).toFixed(1)+' s behind':'up to date'}`,gx+bw+10,y+qh/2,{a:'left',z:W<600?11:12,c:q>1&&M.lam>R[j]?C.bad:'#cfe0e6'})});
+    cy0=H*.75+14;
+  }
+  const ct=cy0+6,cb=H-14,hx=t=>gx+(gr-gx)*(t-(M.t-10))/10;
+  txt('Thread pool in use',gx,ct-8,{a:'left',z:12,c:C.acc});txt('Orders/s (top = 110/s)',gr,ct-8,{a:'right',z:12,c:'#e8f1f4'});
+  cx.fillStyle='#0f1f28';cx.fillRect(gx,ct,gr-gx,cb-ct);
+  if(M.hist.length>1){
+    cx.beginPath();cx.moveTo(hx(M.hist[0][0]),cb);M.hist.forEach(([t,u])=>cx.lineTo(hx(t),cb-(cb-ct)*u));cx.lineTo(hx(M.t),cb);cx.closePath();cx.fillStyle=M.busy>=TH?'#ff5a5f88':'#00c89566';cx.fill();
+    line(M.hist.map(([t,,l])=>[hx(t),cb-(cb-ct)*Math.min(1,l/110)]),'#e8f1f4',1.5);
+  }
+  txt('100%',gx-8,ct+6,{a:'right',z:11,c:C.mute});
+}
+
+/* 2b: scale */
+function drawScale(){
+  const m=MULT[G.m],rate=40*m,acc=Math.min(rate,CEIL),rej=rate-acc,P=(x,y)=>[x*W,y*H],bw=Math.min(140,W*.18),R=[150,50,80],nm=['Inventory','Billing','Shipping'],cl=[C.inv,C.bill,C.ship],ty=[.22,.5,.78];
+  const [ox,oy]=P(.1,.45),[ax,ay]=P(.34,.45),bx=.62*W;
+  pipe([[ox,oy],[ax,ay]],rate,C.req,fmt(rate)+'/s');
+  if(rej>0)pipe([[ax,ay+34],[ox,ay+34]],rej,C.bad,fmt(rej)+'/s rejected');
+  pipe([[ax,ay],[bx,ay]],acc,C.ok,fmt(acc)+'/s');
+  ty.forEach((y,j)=>pipe([[bx,y*H],[.89*W,y*H]],Math.min(acc,R[j]),cl[j]));
+  box(ox,oy,bw,46,'Order service',fmt(rate)+' orders/s');
+  box(ax,ay,bw,46,'API gateway','2 ms per order',{f:C.brk,e:C.acc});
+  const u=acc/CEIL,gy=ay+40;cx.fillStyle='#0a141a';cx.fillRect(ax-bw/2,gy,bw,10);cx.fillStyle=u>=1?C.bad:C.acc;cx.fillRect(ax-bw/2,gy,bw*u,10);
+  txt(`pool ${Math.round(u*100)}% · headroom ${fmt(Math.max(0,CEIL-rate))}/s`,ax,gy+24,{z:12,c:u>=1?C.bad:C.mute});
+  rr(bx-bw*.6,H*.08,bw*1.2,H*.84,12);cx.fillStyle=C.brk;cx.fill();cx.strokeStyle=C.acc;cx.stroke();txt('Event broker',bx,H*.08+18,{b:1});
+  ty.forEach((y,j)=>{const g=acc-R[j];txt(nm[j]+' queue',bx,y*H-9,{z:12,c:cl[j]});txt(g>0?`backlog +${fmt(g)}/s`:'keeping up',bx,y*H+9,{z:12,c:g>0?'#ffb3b5':C.mute});box(.89*W,y*H,bw*.8,40,nm[j],R[j]+'/s')});
+}
+
+/* 3a, 3b: mesh */
+function streams(){const b=[{n:'Sydney stores',s:'POS terminals',r:500,via:'Sydney broker',to:[0,2],c:'#6bb7ff'},{n:'Melbourne stores',s:'POS terminals',r:500,via:'Melbourne broker',to:[0,2],c:'#6bb7ff'},{n:'Order service',s:'orders',r:40,via:'API gateway',to:[0,1,2],c:'#e8f1f4',ord:1}];return SC[i].more?b.concat(EXTRA.filter((_,j)=>G.on[j])):b}
+function drawMesh(){
+  const A=streams(),L=A.filter(s=>!s.split),sp=A.filter(s=>s.split),n=L.length,bw=Math.min(130,W*.17),bh=40,ys=L.map((_,j)=>H*(n===1?.5:.12+j*.76/(n-1))),cxB=.62*W,cons=['Inventory','Billing','Analytics'],cy=[.22,.5,.78];
+  cx.fillStyle='#ffcf6b14';cx.fillRect(.43*W,0,.06*W,H);txt('WAN',.46*W,14,{z:12,c:'#ffcf6b'});
+  const out=[0,0,0];A.forEach(s=>s.to.forEach(t=>out[t]+=s.r));
+  cons.forEach((c,j)=>pipe([[cxB,cy[j]*H],[.89*W,cy[j]*H]],out[j],C.acc,fmt(out[j])+'/s'));
+  const vr={};L.forEach(s=>{if(s.via)vr[s.via]=s.r});sp.forEach(s=>s.split.forEach(v=>vr[v]+=s.r/s.split.length));
+  L.forEach((s,j)=>{const y=ys[j];
+    if(s.via){pipe([[.1*W,y],[.31*W,y]],s.r,s.c,fmt(s.r)+'/s');pipe([[.31*W,y],[cxB,y]],vr[s.via],s.c,vr[s.via]!==s.r?fmt(vr[s.via])+'/s':null)}
+    else pipe([[.1*W,y],[cxB,y]],s.r,s.c,fmt(s.r)+'/s')});
+  sp.forEach(s=>s.split.forEach(v=>{const y=ys[L.findIndex(x=>x.via===v)]+11;pipe([[.1*W,y],[.31*W,y]],s.r/s.split.length,s.c);txt('+'+fmt(s.r/s.split.length)+'/s sensors',.205*W,y+13,{z:12,c:s.c})}));
+  rr(cxB-bw*.6,H*.05,bw*1.2,H*.9,12);cx.fillStyle=C.brk;cx.fill();cx.strokeStyle=C.acc;cx.stroke();
+  txt('Central broker',cxB,H*.05+18,{b:1});
+  const tot=A.reduce((a,s)=>a+s.r,0),u=tot/BCAP,gy=H*.95-30;cx.fillStyle='#0a141a';cx.fillRect(cxB-bw*.5,gy,bw,8);cx.fillStyle=C.acc;cx.fillRect(cxB-bw*.5,gy,Math.max(2,bw*u),8);txt(`load ${(u*100).toFixed(1)}% (illustrative)`,cxB,gy+18,{z:12,c:C.mute});
+  L.forEach((s,j)=>{box(.1*W,ys[j],bw,bh,s.n,s.via&&s.c==='#6bb7ff'&&sp.length?'POS + fridge sensors':s.s,s.ord?{e:'#e8f1f4'}:{});if(s.via)box(.31*W,ys[j],bw*.9,bh,s.via,'',s.via==='API gateway'?{}:{f:C.brk,e:C.acc})});
+  cons.forEach((c,j)=>box(.89*W,cy[j]*H,bw*.8,bh,c,''));
+}
+
+/* scene control */
+function load(k){
+  i=Math.max(0,Math.min(SC.length-1,k));const s=SC[i];G={t:0,m:3,on:[1,0,0],ev:seqEv(),K:.3};mReset();
+  $('gsc').innerHTML=SC.map((x,j)=>`<button class="sc" data-sc="${j}" ${j===i?'aria-current="step"':''}>${x.id}</button>`).join('');
+  $('gk').textContent=s.id+' · '+s.p;$('gt').textContent=s.t;$('gp').textContent=s.n;
+  $('gb').disabled=i===0;$('gn').disabled=i===SC.length-1;
+  $('gctl').innerHTML=s.k==='seq'?'<button data-g="replay">Replay</button>':
+    s.k==='gantt'?'<button data-g="restart">Restart</button>'+[[.15,'Slower'],[.3,'Normal'],[.6,'Faster']].map(([v,l])=>`<button data-k="${v}" aria-pressed="${v===.3}">${l}</button>`).join(''):
+    s.k==='scale'?`<label for="gm" id="gml"></label><input type="range" id="gm" min="0" max="${MULT.length-1}" value="${G.m}">`:
+    s.more?EXTRA.map((e,j)=>`<button data-x="${j}" aria-pressed="${!!G.on[j]}">${e.n} · ${fmt(e.r)}/s</button>`).join(''):'';
+  $('stg').classList.toggle('wide',s.k==='scale'||s.k==='mesh');
+  {const w=$('stg').parentNode,c=$('gctl');s.more?w.before(c):w.after(c);c.style.margin=s.more?'0 0 12px':''}
+  if(s.k==='scale')mlab();
+  stats();
+}
+function mlab(){$('gml').textContent=`Load ×${MULT[G.m]} · ${fmt(40*MULT[G.m])} orders/s`}
+function stats(){
+  const s=SC[i];let r=[];
+  if(s.k==='seq')r=[['Calls in the chain','3'],['Order service waits','122 ms'],['API thread held','122 ms']];
+  else if(s.k==='gantt')r=[['Orders/s now',Math.round(M.lam)],['Order service waits',Math.round(M.lastS)+' ms'],['Threads in use',(M.busy||0)+' of '+TH,M.busy>=TH],['Rejected',M.nRej,M.nRej>0]].concat(s.brk?[['Billing behind by',M.beh>.07?M.beh.toFixed(1)+' s':'60 ms'],['Most behind today',(M.behMax||.06).toFixed(1)+' s']]:[['Billing responds in',Math.round(M.lb||60)+' ms',(M.lb||0)>150]]);
+  else if(s.k==='scale'){const rate=40*MULT[G.m],acc=Math.min(rate,CEIL);r=[['Orders/s',fmt(rate)],['Accepted/s',fmt(acc)],['Rejected/s',fmt(rate-acc),rate>CEIL],['Gateway pool in use',Math.round(acc/CEIL*100)+'%',rate>=CEIL],['Order service waits','3 ms']]}
+  else{const L=streams(),tot=L.reduce((a,x)=>a+x.r,0);r=[['Streams',L.length],['Events/s',fmt(tot)],['Orders delivered/s','40'],['Order service waits','3 ms']]}
+  $('gs').innerHTML=r.map(([a,v,b])=>`<div><span>${a}</span><b class="${b?'bad':''}">${v}</b></div>`).join('');
+}
+function frame(now){
+  const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
+  if(!$('guide').hidden&&W){
+    G.t+=still?0:dt;const s=SC[i];
+    if(s.k==='gantt'&&!still)mStep(dt*G.K);
+    cx.clearRect(0,0,W,H);
+    ({seq:drawSeq,gantt:drawGantt,scale:drawScale,mesh:drawMesh})[s.k]();
+    if((tk+=dt)>.2){tk=0;stats()}
+  }
+  requestAnimationFrame(frame);
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(d.tab){document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b===t));$('guide').hidden=d.tab!=='guide';$('free').hidden=d.tab!=='free'}
+  else if(d.sc!==undefined)load(+d.sc);
+  else if(t.id==='gb')load(i-1);else if(t.id==='gn')load(i+1);
+  else if(d.g==='replay')G.t=0;
+  else if(d.g==='restart')mReset();
+  else if(d.k){G.K=+d.k;document.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',b===t))}
+  else if(d.x!==undefined){G.on[+d.x]=G.on[+d.x]?0:1;t.setAttribute('aria-pressed',!!G.on[+d.x]);stats()}
+});
+document.addEventListener('input',e=>{if(e.target.id==='gm'){G.m=+e.target.value;mlab();stats()}});
+document.addEventListener('keydown',e=>{if($('guide').hidden||e.target.matches('input'))return;if(e.key==='ArrowRight')load(i+1);if(e.key==='ArrowLeft')load(i-1)});
+load(0);requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
