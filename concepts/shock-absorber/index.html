@@ -44,6 +44,8 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 6px;font-weight:80
 .gnav .sc{padding:0 12px}
 .gnav .sc[aria-current=step]{background:var(--acc);border-color:var(--acc);color:#04221a;font-weight:600}
 .gnav .sp{flex:1}
+.gnav #ga[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.gprog{height:4px;background:var(--line);border-radius:2px;margin-top:8px;overflow:hidden}.gprog i{display:block;height:100%;width:0;background:var(--acc)}
 .gtxt{margin-bottom:12px}
 .gtxt .k{font-size:14px;color:var(--mute);font-weight:600}
 .gtxt h2{font-size:clamp(24px,3.4vw,34px);line-height:1.1;margin:2px 0 6px}
@@ -62,9 +64,10 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 6px;font-weight:80
 </style>
 <nav class="gtabs" aria-label="Mode"><button data-tab="guide" aria-pressed="true">Guided demo</button><button data-tab="free" aria-pressed="false">Free play</button></nav>
 <section id="guide">
-  <div class="gnav"><div id="gsc" style="display:flex;gap:6px;flex-wrap:wrap"></div><span class="sp"></span><button id="gb">Back</button><button id="gn">Next</button></div>
+  <div class="gnav"><div id="gsc" style="display:flex;gap:6px;flex-wrap:wrap"></div><span class="sp"></span><button id="ga" aria-pressed="true" title="Move to the next scene when this one finishes">Auto-play</button><button id="gb">Back</button><button id="gn">Next</button></div>
   <div class="gtxt"><span class="k" id="gk"></span><h2 id="gt"></h2><p id="gp"></p></div>
   <div class="swrap"><div class="stage" id="stg"><canvas id="gc"></canvas></div></div>
+  <div class="gprog" aria-hidden="true"><i id="gpi"></i></div>
   <div class="gctl" id="gctl"></div>
   <div class="gs" id="gs"></div>
   <p class="note">Illustrative numbers, chosen to show the trade-offs. They are not benchmark results or product limits.</p>
@@ -381,7 +384,7 @@ const SC=[
 ];
 const EXTRA=[{n:'Web store',s:'click-stream',r:2000,to:[2],c:'#c58bff'},{n:'Pricing',s:'price updates',r:300,to:[0],c:'#ffcf6b'},{n:'Store sensors',s:'fridge temperatures',r:1000,to:[2],c:'#ff9f6b',split:['Sydney broker','Melbourne broker']}];
 const MULT=[1,2,5,10,25,50,100,125,150];
-let i=0,G,M,W=0,H=0,last=performance.now(),tk=0;
+let play=true,i=0,G,M,W=0,H=0,last=performance.now(),tk=0;
 const cv=$('gc'),cx=cv.getContext('2d');
 const ro=new ResizeObserver(()=>{const d=devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0)});ro.observe(cv);
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -408,7 +411,7 @@ function arrow(x1,y,x2,p,col,lab){
 const STEPS=[[0,1,'Place order','req'],[1,2,'POST /order','req'],[2,3,'reserve stock','req'],[3,2,'200 OK · 20 ms','ok',20],[2,4,'charge card','req'],[4,2,'200 OK · 60 ms','ok',60],[2,5,'book courier','req'],[5,2,'200 OK · 40 ms','ok',40],[2,1,'201 Created','ok',2],[1,0,'Order confirmed ✓','ok',0]];
 function seqEv(){let t=.5;return STEPS.map(s=>{const st=t+(s[3]==='ok'?s[4]*.035:.3);t=st+.9;return{st,en:t}})}
 function drawSeq(){
-  const ev=G.ev,N=STEPS.length,end=ev[N-1].en;if(G.t>end+4.5)G.t=0;
+  const ev=G.ev,N=STEPS.length,end=ev[N-1].en;if(G.t>end+4.5&&(!play||G.hold||i===SC.length-1))G.t=0;
   const nm=W<600?['Customer','Orders','API','Inv.','Billing','Ship.']:['Customer','Order service','API','Inventory','Billing','Shipping'];
   const xs=nm.map((_,j)=>W*(.09+j*.164)),top=34,bw=Math.min(112,W*.15),Y=k=>top+46+k*(H-top-110)/(N-.6);
   nm.forEach((n,j)=>{line([[xs[j],top+20],[xs[j],H-14]],'#2c4a58',1,[4,5]);box(xs[j],top,bw,36,n,'',j===2?{f:C.brk,e:C.acc}:j===0?{e:'#e8f1f4'}:{})});
@@ -509,7 +512,7 @@ function drawMesh(){
 
 /* scene control */
 function load(k){
-  i=Math.max(0,Math.min(SC.length-1,k));const s=SC[i];G={t:0,m:3,on:s.more&&!still?[0,0,0]:[1,1,1],auto:!!s.more&&!still,nx:0,ev:seqEv(),K:.3};mReset();
+  i=Math.max(0,Math.min(SC.length-1,k));const s=SC[i];G={t:0,m:still?3:0,hold:false,on:s.more&&!still?[0,0,0]:[1,1,1],auto:!!s.more&&!still,nx:0,ev:seqEv(),K:.3};mReset();
   $('gsc').innerHTML=SC.map((x,j)=>`<button class="sc" data-sc="${j}" ${j===i?'aria-current="step"':''}>${x.id}</button>`).join('');
   $('gk').textContent=s.id+' · '+s.p;$('gt').textContent=s.t;$('gp').textContent=s.n;
   $('gb').disabled=i===0;$('gn').disabled=i===SC.length-1;
@@ -531,11 +534,15 @@ function stats(){
   else{const L=streams(),tot=L.reduce((a,x)=>a+x.r,0);r=[['Streams',L.length],['Events/s',fmt(tot)],['Orders delivered/s','40'],['Order service waits','3 ms']]}
   $('gs').innerHTML=r.map(([a,v,b])=>`<div><span>${a}</span><b class="${b?'bad':''}">${v}</b></div>`).join('');
 }
+function prog(s){return s.k==='seq'?G.t/(G.ev[G.ev.length-1].en+3):s.k==='gantt'?M.t/9.6:s.k==='scale'?G.t/(MULT.length*1.5+3):G.t/(s.more?10:9)}
 function frame(now){
   const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
   if(!$('guide').hidden&&W){
     G.t+=still?0:dt;const s=SC[i];
     if(s.k==='gantt'&&!still)mStep(dt*G.K);
+    if(s.k==='scale'&&!G.hold&&!still){const m=Math.min(MULT.length-1,Math.floor(G.t/1.5));if(m!==G.m){G.m=m;const r=$('gm');if(r)r.value=m;mlab();stats()}}
+    const pr=prog(s);$('gpi').style.width=(play&&!G.hold&&i<SC.length-1?Math.min(100,pr*100):0)+'%';
+    if(play&&!G.hold&&!still&&i<SC.length-1&&pr>=1){load(i+1);requestAnimationFrame(frame);return}
     if(G.auto&&G.nx<EXTRA.length&&G.t>=2*(G.nx+1)){G.on[G.nx]=1;const b=document.querySelector(`[data-x="${G.nx}"]`);if(b)b.setAttribute('aria-pressed','true');G.nx++;stats()}
     cx.clearRect(0,0,W,H);
     ({seq:drawSeq,gantt:drawGantt,scale:drawScale,mesh:drawMesh})[s.k]();
@@ -551,9 +558,10 @@ document.addEventListener('click',e=>{
   else if(d.g==='replay')G.t=0;
   else if(d.g==='restart')mReset();
   else if(d.k){G.K=+d.k;document.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',b===t))}
-  else if(d.x!==undefined){G.auto=false;G.on[+d.x]=G.on[+d.x]?0:1;t.setAttribute('aria-pressed',!!G.on[+d.x]);stats()}
+  else if(t.id==='ga'){play=!play;t.setAttribute('aria-pressed',play)}
+  else if(d.x!==undefined){G.hold=true;G.auto=false;G.on[+d.x]=G.on[+d.x]?0:1;t.setAttribute('aria-pressed',!!G.on[+d.x]);stats()}
 });
-document.addEventListener('input',e=>{if(e.target.id==='gm'){G.m=+e.target.value;mlab();stats()}});
+document.addEventListener('input',e=>{if(e.target.id==='gm'){G.hold=true;G.m=+e.target.value;mlab();stats()}});
 document.addEventListener('keydown',e=>{if($('guide').hidden||e.target.matches('input'))return;if(e.key==='ArrowRight')load(i+1);if(e.key==='ArrowLeft')load(i-1)});
 load(0);requestAnimationFrame(frame);
 }

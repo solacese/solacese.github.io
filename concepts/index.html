@@ -4,7 +4,7 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Concepts — Solace</title>
+  <title>Concepts: API anti-patterns — Solace</title>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="dd8957d7-d9d6-460d-83d8-5f1d7320d0ab"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -421,16 +421,16 @@
     <div class="hero-inner">
       <a href="/" class="hero-eyebrow fade-up">← solace.rocks</a>
       <h1 class="fade-up delay-1">
-        Event-driven ideas,<br /><em>shown working</em>
+        API anti-patterns,<br /><em>and how to fix them</em>
       </h1>
       <p class="hero-sub fade-up delay-2">
-        Short interactive explainers of the patterns behind event-driven systems.
+        Common integration habits that break under real load, each paired with the patterns that fix it, named as in <a href="https://www.enterpriseintegrationpatterns.com/" target="_blank" rel="noopener">Enterprise Integration Patterns</a> (Hohpe &amp; Woolf). Watch each one play out.
       </p>
     </div>
   </section>
 
   <main class="tools-section">
-    <p class="section-label fade-up delay-4">Concepts</p>
+    <p class="section-label fade-up delay-4">Explainers</p>
     <div class="card-grid">
 
       <!-- Shock absorber — LIVE (concepts/shock-absorber/) -->
@@ -444,7 +444,22 @@
             </svg>
           </span>
         </div>
-        <p class="card-description">Why do systems fall over at peak? Watch API threads fill up and orders get rejected, then see an event broker absorb the spike so nothing is lost.</p>
+        <p class="card-description"><strong>Anti-pattern:</strong> synchronous call chains. At peak, threads fill and orders are rejected.<br /><strong>Fix:</strong> queue-based load leveling. EIP: Point-to-Point Channel, Guaranteed Delivery, Publish-Subscribe Channel.</p>
+        <span class="card-badge live"><span class="badge-dot"></span>Interactive</span>
+      </a>
+
+      <!-- Polling for change — LIVE (concepts/polling/) -->
+      <a href="/concepts/polling/" class="card fade-up delay-4">
+        <div class="card-icon">🔁</div>
+        <div class="card-header">
+          <span class="card-title">Polling for change</span>
+          <span class="card-arrow">
+            <svg viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M2 12L12 2M12 2H5M12 2V9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+        </div>
+        <p class="card-description"><strong>Anti-pattern:</strong> asking “anything new?” over and over. Most answers are no, updates still arrive late, and polling faster overloads the API.<br /><strong>Fix:</strong> publish changes as events. EIP: Event-Driven Consumer, Publish-Subscribe Channel.</p>
         <span class="card-badge live"><span class="badge-dot"></span>Interactive</span>
       </a>
 
@@ -455,7 +470,7 @@
   <footer>
     <p class="footer-left">
       Built by the <a href="https://solace.com" target="_blank" rel="noopener">Solace</a> Solution Engineering team &nbsp;·&nbsp; &copy; <span id="year"></span>
-      <span class="footer-build" id="build-stamp">Built 2026-12-16 22:12 AEST</span>
+      <span class="footer-build" id="build-stamp">Built 2026-12-18 17:18 AEST</span>
     </p>
     <div class="footer-right">
       <a href="https://pitch-hub.mymaas.net">

@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Polling for change — Solace concepts</title>
+<meta name="claude:search" content="An interactive explainer of the polling-for-change anti-pattern. A customer's app keeps asking an order API whether anything changed; most answers are no change, updates arrive late, and polling faster overloads the API. The demo then switches to events, where the order service publishes once and a broker delivers only to subscribers. Guided scenes with auto-play, similar to a systems design explainer.">
+<script defer src="https://cloud.umami.is/script.js" data-website-id="dd8957d7-d9d6-460d-83d8-5f1d7320d0ab"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1419);--ink:light-dark(#0b1f2a,#e8f1f4);--mute:light-dark(#51636c,#9fb2ba);--line:light-dark(#d6e0e4,#22343c);--acc:#00c895;--bad:#ff5a5f;--board:#0d1b24}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:20px 16px 40px}
+button,input{font:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+.crumb{font-size:14px;margin:0 0 6px}.crumb a{color:var(--mute)}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 6px;font-weight:800}
+.sub{font-size:18px;color:var(--mute);margin:0 0 16px}
+.gnav{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
+.gnav button,.gctl button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:none;color:var(--ink)}
+.gnav .sc{padding:0 14px}
+.gnav .sc[aria-current=step]{background:var(--acc);border-color:var(--acc);color:#04221a;font-weight:600}
+.gnav .sp{flex:1}
+.gnav #ga[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.gtxt{margin-bottom:12px}
+.gtxt .k{font-size:14px;color:var(--mute);font-weight:600}
+.gtxt h2{font-size:clamp(24px,3.4vw,34px);line-height:1.1;margin:2px 0 6px}
+.gtxt p{margin:0;max-width:75ch;font-size:17px}
+</style>
+<p class="crumb"><a href="https://solace.rocks/concepts/">Concepts</a></p>
+<h1>Polling for change</h1>
+<p class="sub">A guided demo of why asking “anything new?” over and over wastes calls and still arrives late, and how events fix it.</p>
+<div class="gnav"><div id="gsc" style="display:flex;gap:6px;flex-wrap:wrap"></div><span class="sp"></span><button id="ga" aria-pressed="true" title="Move to the next scene when this one finishes">Auto-play</button><button id="gb">Back</button><button id="gn">Next</button></div>
+<div class="gtxt"><span class="k" id="gk"></span><h2 id="gt"></h2><p id="gp"></p></div>
+
+<style>
+.swrap{overflow-x:auto;border-radius:14px}
+.stage{position:relative;background:var(--board);border-radius:14px;height:clamp(400px,60vh,560px);overflow:hidden;min-width:780px}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.gprog{height:4px;background:var(--line);border-radius:2px;margin-top:8px;overflow:hidden}.gprog i{display:block;height:100%;width:0;background:var(--acc)}
+.gctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.gctl label{font-weight:600;min-width:13em}
+.gctl input[type=range]{flex:1 1 220px;accent-color:var(--acc);min-height:44px}
+.gs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px;margin-top:14px}
+.gs div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.gs span{display:block;font-size:13px;color:var(--mute)}
+.gs b{font-size:24px;font-variant-numeric:tabular-nums}
+.gs b.bad{color:var(--bad)}.gs b.good{color:var(--acc)}
+</style>
+<div class="swrap"><div class="stage" id="stg"><canvas id="gc"></canvas></div></div>
+<div class="gprog" aria-hidden="true"><i id="gpi"></i></div>
+<div class="gctl" id="gctl"></div>
+<div class="gs" id="gs"></div>
+<p class="note">Sample scenario: 10,000 orders in flight, each changing status about once an hour, polled every 30 seconds. Rates and the API capacity are illustrative, not benchmark results or product limits. The 98.5% figure is from Zapier's analysis of polling. Times in the offline scene are compressed: the 30-second waits play in a few seconds.</p>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?Math.round(n/1e3)+'k':n>=1e3?(n/1e3).toFixed(1)+'k':n>=10?Math.round(n)+'':(+n.toFixed(1))+'';
+const CL=10000,IV=30,CHG=CL/3600,CAP=2000,IVS=[30,15,10,5,2,1],WS=[10000,25000,50000,100000];
+const C={box:'#16303d',edge:'#2c4a58',mute:'#9fb2ba',acc:'#00c895',bad:'#ff5a5f',req:'#e8f1f4',grey:'#4b6b78',brk:'#123a33',warn:'#ffcf6b'};
+const SC=[
+ {id:'1',k:'one',p:'Polling Consumer',t:'One customer, one order',n:'A customer keeps checking “Where’s my order?”. Their app asks the order API every 30 seconds. Almost every answer is “no change”. When the order does ship, the customer only finds out at the next poll.'},
+ {id:'2',k:'many',p:'Polling Consumer',t:'Ten thousand customers',n:'Now 10,000 customers do the same. That is 333 requests a second on the order API and its database, and about 99 in every 100 return nothing new. Zapier’s analysis found the same: 98.5% of polls are wasted.'},
+ {id:'3',k:'faster',p:'Polling Consumer',t:'Poll faster to be fresher?',n:'Customers want fresher updates, so the interval gets shorter. Staleness drops with every step, but load on the order API climbs just as fast, until it can’t keep up and starts failing.'},
+ {id:'4a',k:'events',p:'Event-Driven Consumer · Publish-Subscribe Channel',t:'Switch to events: customer online',n:'The order service publishes a status-changed event once, only when the status actually changes. Each app keeps an MQTT connection to the broker and subscribes to its own orders, so the broker delivers just those events. Nothing is wasted, and the update arrives in milliseconds.'},
+ {id:'4b',k:'offline',p:'Durable Subscriber · Content-Based Router · Correlation Identifier',t:'Customer offline',n:'Now the customer isn’t connected. The broker holds the update in the app’s MQTT session, and a notification service gets the same event on its own queue. It waits 30 seconds for the app to say “seen”. With no receipt it sends a mobile push, then waits again and uses the customer’s preferred channel: WhatsApp here, email for others. When the customer opens the app, the held update arrives and the “seen” receipt stops any further escalation.'},
+ {id:'5',k:'scale',p:'Event-Driven Consumer · Publish-Subscribe Channel',t:'Add more watchers',n:'Partners, dashboards and notification services want the same updates. With polling, every new watcher adds load to the order API. With events, the order service still publishes once per change, and the broker does the fan-out.'}
+];
+let play=true,i=0,G,W=0,H=0,last=performance.now(),tk=0;
+const cv=$('gc'),cx=cv.getContext('2d');
+const ro=new ResizeObserver(()=>{const d=devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0)});ro.observe(cv);
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+function rr(x,y,w,h,r){cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h)}
+function txt(s,x,y,o={}){cx.font=`${o.b?600:400} ${o.z||13}px Figtree,system-ui,sans-serif`;cx.fillStyle=o.c||'#e8f1f4';cx.textAlign=o.a||'center';cx.textBaseline='middle';cx.fillText(s,x,y)}
+function box(x,y,w,h,t,s,o={}){rr(x-w/2,y-h/2,w,h,9);cx.fillStyle=o.f||C.box;cx.fill();cx.strokeStyle=o.e||C.edge;cx.lineWidth=o.lw||1;cx.stroke();const z=W<600?12:13;txt(t,x,s?y-8:y,{b:1,z});if(s)txt(s,x,y+9,{z:z-1,c:o.sc||C.mute})}
+function line(p,col,w,dash){cx.setLineDash(dash||[]);cx.strokeStyle=col;cx.lineWidth=w||2;cx.beginPath();p.forEach(([x,y],j)=>j?cx.lineTo(x,y):cx.moveTo(x,y));cx.stroke();cx.setLineDash([])}
+function pipe(p,rate,col,lab){
+  if(rate<=.01)return;const w=1.5+1.7*Math.log10(1+rate);
+  cx.globalAlpha=.25;line(p,col,w);cx.globalAlpha=1;
+  cx.setLineDash([w*1.6,w*2.4]);cx.lineDashOffset=still?0:-G.t*Math.min(170,3.2*Math.sqrt(rate)+6);cx.strokeStyle=col;cx.lineWidth=w;cx.beginPath();p.forEach(([x,y],j)=>j?cx.lineTo(x,y):cx.moveTo(x,y));cx.stroke();cx.setLineDash([]);cx.lineDashOffset=0;
+  if(lab){const[a,b]=[p[0],p[1]];txt(lab,(a[0]+b[0])/2,(a[1]+b[1])/2-w/2-10,{z:12,c:col})}
+}
+
+/* client grid: 400 dots, each standing for 25 clients */
+const GN=20;
+function grid(x0,y0,x1,y1,rate,mix){
+  // rate: flashes per real second; mix: [fracGreen, fracRed]
+  if(!G.dots){G.dots=new Float32Array(GN*GN);G.col=new Uint8Array(GN*GN)}
+  if(!still){G.acc=(G.acc||0)+Math.min(rate,400)*G.dt;while(G.acc>=1){G.acc--;const k=Math.floor(Math.random()*GN*GN),r=Math.random();G.dots[k]=1;G.col[k]=r<mix[0]?1:r<mix[0]+mix[1]?2:0}}
+  const dx=(x1-x0)/GN,dy=(y1-y0)/GN,rad=Math.max(2,Math.min(dx,dy)*.3);
+  for(let a=0;a<GN;a++)for(let b=0;b<GN;b++){const k=a*GN+b,v=G.dots[k];cx.beginPath();cx.arc(x0+dx*(b+.5),y0+dy*(a+.5),rad,0,7);
+    cx.fillStyle=v>.02?(G.col[k]===1?C.acc:G.col[k]===2?C.bad:C.req):'#1e3a47';cx.globalAlpha=v>.02?.35+.65*v:1;cx.fill();cx.globalAlpha=1;G.dots[k]=Math.max(0,v-G.dt*1.6)}
+}
+function split(x,y,w,good,lab1,lab2,goodCol){
+  const h=14;rr(x,y,w,h,4);cx.fillStyle='#ffffff22';cx.fill();rr(x,y,Math.max(3,w*good),h,4);cx.fillStyle=goodCol||C.acc;cx.fill();
+  txt(lab1,x,y+h+14,{a:'left',z:12,c:goodCol||C.acc});txt(lab2,x+w,y+h+14,{a:'right',z:12,c:C.mute});
+}
+
+/* 1: one customer timeline */
+const T1=180,SP=10,CH1=100;
+function drawOne(){
+  const st=Math.min(T1,G.t*SP),gx=W<600?78:130,gr=W-24,X=t=>gx+(gr-gx)*t/T1,y1=H*.26,y2=H*.6,ya=H*.86,sm=W<600;
+  txt('Order service',gx-12,y1,{a:'right',b:1,z:sm?11:13});txt('Customer app',gx-12,y2,{a:'right',b:1,z:sm?11:13});
+  line([[gx,y1],[gr,y1]],C.edge,2);line([[gx,y2],[gr,y2]],C.edge,2);line([[gx,ya],[gr,ya]],C.edge,1);
+  for(let t=0;t<=T1;t+=30){line([[X(t),ya-4],[X(t),ya+4]],C.mute,1);txt(Math.floor(t/60)+':'+String(t%60).padStart(2,'0'),X(t),ya+16,{z:11,c:C.mute})}
+  txt('time',gr,ya-12,{a:'right',z:11,c:C.mute});
+  // order status
+  const shipped=st>=CH1;
+  cx.fillStyle='#ffffff14';cx.fillRect(gx,y1-14,X(Math.min(st,CH1))-gx,28);
+  if(shipped){cx.fillStyle='#00c89533';cx.fillRect(X(CH1),y1-14,X(st)-X(CH1),28);
+    cx.save();cx.translate(X(CH1),y1);cx.rotate(Math.PI/4);cx.fillStyle=C.acc;cx.fillRect(-7,-7,14,14);cx.restore();
+    txt('Status changes to Shipped',X(CH1),y1-30,{z:12,c:C.acc,b:1})}
+  txt(shipped?'Shipped':'Packed',gx+8,y1,{a:'left',z:12,c:shipped?C.acc:C.mute});
+  // polls
+  let found=false,n=0,waste=0;
+  for(let p=0;p<=st;p+=IV){
+    n++;const hit=!found&&p>=CH1;if(hit)found=true;else waste++;
+    const x=X(p),age=st-p,col=hit?C.acc:C.grey;
+    if(age<6&&!still){const f=age/6,yy=f<.5?y2-(y2-y1)*(f*2):y1+(y2-y1)*((f-.5)*2);line([[x,y2],[x,y1]],'#ffffff33',1,[3,4]);cx.beginPath();cx.arc(x,yy,5,0,7);cx.fillStyle=f<.5?C.req:col;cx.fill()}
+    else line([[x,y2],[x,y1]],'#ffffff1f',1,[3,4]);
+    if(age>=3||still){cx.beginPath();cx.arc(x,y2,8,0,7);cx.fillStyle=col;cx.fill();txt(hit?'Shipped!':'no change',x,y2+22,{z:sm?10:12,c:hit?C.acc:C.mute,b:hit})}
+  }
+  // staleness
+  const disc=Math.ceil(CH1/IV)*IV;
+  if(st>=disc+3){const yb=y2-34;line([[X(CH1),yb],[X(disc),yb]],C.warn,2);line([[X(CH1),yb-6],[X(CH1),yb+6]],C.warn,2);line([[X(disc),yb-6],[X(disc),yb+6]],C.warn,2);
+    txt(`Customer didn’t know for ${disc-CH1} s`,(X(CH1)+X(disc))/2,yb-14,{z:12,c:C.warn,b:1})}
+  // playhead
+  line([[X(st),y1-40],[X(st),ya]],'#ffffff55',1);
+  G.s1={n,waste,found,app:st>=disc+3?'Shipped':'Packed'};
+}
+
+/* 2: many clients */
+function drawMany(){
+  const rate=CL/IV,good=CHG/rate,x0=W*.04,x1=W*(W<600?.5:.44),y0=H*.12,y1=H*.88,ax=W*.62,dbx=W*.85,ay=H*.32;
+  txt('10,000 customer apps',(x0+x1)/2,y0-14,{z:12,c:C.mute});
+  grid(x0,y0,x1,y1,40,[good*6,0]);
+  pipe([[x1+8,ay],[ax-60,ay]],rate,C.req,fmt(rate)+' req/s');pipe([[ax+60,ay],[dbx-50,ay]],rate,C.req);
+  box(ax,ay,Math.min(130,W*.17),46,'Order API','17% of capacity');box(dbx,ay,Math.min(110,W*.15),46,'Order DB','');
+  const sx=x1+30,sw=W-sx-30,sy=H*.58;
+  txt(`${(100-good*100).toFixed(1)}% return nothing new`,sx,sy-34,{a:'left',b:1,z:W<600?16:24,c:'#e8f1f4'});
+  split(sx,sy,sw,good,'found a change: '+fmt(CHG)+'/s','nothing new: '+fmt(rate-CHG)+'/s');
+  txt('Zapier’s analysis: 98.5% of polls are wasted.',sx,sy+62,{a:'left',z:13,c:C.mute});
+}
+
+/* 3: poll faster */
+function drawFaster(){
+  const iv=IVS[G.m],rate=CL/iv,served=Math.min(rate,CAP),fail=rate-served,good=CHG/served,x0=W*.04,x1=W*(W<600?.5:.44),y0=H*.12,y1=H*.88,ax=W*.66,ay=H*.24,over=rate>CAP;
+  txt(`10,000 apps polling every ${iv} s`,(x0+x1)/2,y0-14,{z:12,c:C.mute});
+  grid(x0,y0,x1,y1,Math.min(300,rate/4),[good*4,fail/rate]);
+  pipe([[x1+8,ay],[ax-60,ay]],rate,over?C.bad:C.req,fmt(rate)+' req/s');
+  box(ax,ay,Math.min(130,W*.17),46,'Order API',over?'overloaded':Math.round(rate/CAP*100)+'% of capacity',over?{e:C.bad,lw:2,sc:'#ffb3b5'}:{});
+  const sx=x1+30,sw=W-sx-30;
+  // load gauge
+  let gy=H*.44;txt('Load on the order API',sx,gy-14,{a:'left',z:12,c:C.mute});
+  rr(sx,gy,sw,14,4);cx.fillStyle='#ffffff22';cx.fill();const lw=Math.min(1,rate/(CAP*1.25));rr(sx,gy,Math.max(3,sw*lw),14,4);cx.fillStyle=over?C.bad:C.acc;cx.fill();
+  const cxp=sx+sw*(1/1.25);line([[cxp,gy-6],[cxp,gy+20]],C.warn,2);txt('capacity '+fmt(CAP)+'/s',cxp,gy+32,{z:11,c:C.warn});
+  txt(fmt(rate)+' req/s'+(over?` · ${fmt(fail)}/s failing`:''),sx,gy+32,{a:'left',z:12,c:over?'#ffb3b5':'#e8f1f4'});
+  // staleness gauge
+  gy=H*.7;txt('Average time before a customer sees a change',sx,gy-14,{a:'left',z:12,c:C.mute});
+  rr(sx,gy,sw,14,4);cx.fillStyle='#ffffff22';cx.fill();rr(sx,gy,Math.max(3,sw*(iv/2)/15),14,4);cx.fillStyle=C.warn;cx.fill();
+  txt((iv/2)+' s'+(over?', if the call succeeds':''),sx,gy+32,{a:'left',z:12,c:'#e8f1f4'});
+}
+
+/* 4: events */
+function drawEvents(){
+  const oy=H*.5,ox=W*.11,bx=W*.36,x0=W*(W<600?.5:.52),x1=W*.96,y0=H*.12,y1=H*.88,bw=Math.min(130,W*.16);
+  txt('10,000 customer apps on MQTT, each subscribed to its own orders',(x0+x1)/2,y0-14,{z:12,c:C.mute});
+  pipe([[ox+bw/2,oy],[bx-bw/2,oy]],CHG,C.acc,fmt(CHG)+' events/s');
+  pipe([[bx+bw/2,oy],[x0-10,oy]],CHG,C.acc,'MQTT · '+fmt(CHG)+'/s');
+  grid(x0,y0,x1,y1,CHG*1.2,[1,0]);
+  box(ox,oy,bw,52,'Order service','publishes on change');
+  box(bx,oy,bw,52,'Event broker','filters by topic',{f:C.brk,e:C.acc});
+  txt('orders/{id}/status',bx,oy+46,{z:12,c:C.acc});txt('MQTT persistent session · QoS 1',bx,oy+64,{z:11,c:C.mute});
+  txt('No polls. Nothing wasted.',ox-bw/2,H*.86,{a:'left',b:1,z:W<600?14:18,c:C.acc});
+}
+
+/* 4b: customer offline, escalation */
+const OFFEND=18.4;
+function drawOffline(){
+  const t=G.t,bw=Math.min(132,W*.15),bh=48,P={os:[W*.1,H*.22],br:[W*.32,H*.22],app:[W*.6,H*.13],ns:[W*.6,H*.5],push:[W*.88,H*.3],wa:[W*.88,H*.52],em:[W*.88,H*.74]};
+  const seg=(a,b,t0,d)=>{const f=(t-t0)/d;return f>=0&&f<=1?[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]:null};
+  const dot=(p,col)=>{if(!p)return;cx.beginPath();cx.arc(p[0],p[1],6,0,7);cx.fillStyle=col;cx.fill()};
+  const online=t>=15.6,seen=t>=17.2,pushT=8.2,waT=14.6,ch=(t>=pushT+.8?1:0)+(t>=waT+.8?1:0);
+  // links
+  line([P.os,P.br],C.edge,2);line([P.br,P.app],online?C.acc:'#4b6b7866',2,online?[]:[5,5]);line([P.br,P.ns],C.edge,2);
+  line([P.ns,P.push],C.edge,1.5);line([P.ns,P.wa],C.edge,1.5);line([P.ns,P.em],'#2c4a5866',1.5,[4,4]);line([P.app,P.ns],'#ffffff22',1,[3,4]);
+  // moving events
+  dot(seg(P.os,P.br,.4,.8),C.acc);
+  dot(seg(P.br,P.ns,1.2,.9),C.acc);
+  if(t>=1.2&&t<15.6){cx.beginPath();cx.arc(P.br[0]+bw/2+12,P.br[1]-12,6,0,7);cx.fillStyle=C.acc;cx.fill();txt('held for the app (QoS 1)',P.br[0]+bw/2+22,P.br[1]-12,{a:'left',z:11,c:C.mute})}
+  dot(seg(P.ns,P.push,pushT,.8),C.acc);dot(seg(P.ns,P.wa,waT,.8),C.acc);
+  dot(seg(P.br,P.app,15.6,.8),C.acc);dot(seg(P.app,P.ns,16.4,.8),C.req);
+  // timers
+  const timer=(t0,label)=>{if(t<t0||t>t0+6)return;const f=(t-t0)/6,x=P.ns[0]+bw/2+30,y=P.ns[1],r=16;cx.beginPath();cx.arc(x,y,r,0,7);cx.strokeStyle='#ffffff22';cx.lineWidth=4;cx.stroke();cx.beginPath();cx.arc(x,y,r,-Math.PI/2,-Math.PI/2+f*2*Math.PI);cx.strokeStyle=C.warn;cx.lineWidth=4;cx.stroke();txt(`${label}: ${Math.ceil(30*(1-f))} s`,P.ns[0],y+bh/2+18,{z:12,c:C.warn,b:1})};
+  // boxes
+  box(...P.os,bw,bh,'Order service','publishes Shipped');
+  box(...P.br,bw,bh,'Event broker','MQTT + queues',{f:C.brk,e:C.acc});
+  box(...P.app,bw,bh,'Customer app',online?'online':'offline',online?{e:C.acc,sc:C.acc}:{sc:C.bad});
+  box(...P.ns,bw,bh,'Notification service','own durable queue');
+  box(...P.push,bw*.9,40,'Mobile push',t>=pushT+.8?'sent ✓':'APNs / FCM',t>=pushT+.8?{e:C.acc,sc:C.acc}:{});
+  box(...P.wa,bw*.9,40,'WhatsApp',t>=waT+.8?'sent ✓':'customer’s preference',t>=waT+.8?{e:C.acc,sc:C.acc}:{});
+  box(...P.em,bw*.9,40,'Email','other customers’ preference',{sc:'#6b8792'});
+  timer(2.1,'waiting for “seen”');timer(9,'waiting again');
+  // state card
+  const sx=W*.04,sy=H*.48,sw=Math.min(300,W*.36),lines=[
+    ['Order 1042','Shipped'],
+    ['Presence',online?'online':'offline (Last Will)'],
+    ['Mobile push',t>=pushT+.8?'sent':'–'],
+    ['WhatsApp',t>=waT+.8?'sent':'–'],
+    ['Seen',seen?'yes, escalation stopped':'not yet']];
+  rr(sx,sy,sw,30+lines.length*24,10);cx.fillStyle='#0a141a';cx.fill();cx.strokeStyle=C.edge;cx.lineWidth=1;cx.stroke();
+  txt('Notification service state',sx+12,sy+16,{a:'left',z:12,c:C.mute,b:1});
+  lines.forEach(([a,b],k)=>{const y=sy+40+k*24;txt(a,sx+12,y,{a:'left',z:12,c:C.mute});txt(b,sx+sw-12,y,{a:'right',z:12,b:1,c:k===4&&seen||k===1&&online?C.acc:'#e8f1f4'})});
+  const cap=t<1.2?'The order ships. The order service publishes once.':t<2.1?'The app is offline, so the broker holds the update. The notification service gets its own copy.':t<pushT?'No “seen” receipt yet. The notification service waits 30 seconds.':t<9?'Still nothing: send a mobile push.':t<waT?'Waiting again for “seen”.':t<15.6?'Still unseen: use the customer’s preferred channel, WhatsApp.':t<16.4?'The customer opens the app. The held update arrives at once.':'The app sends “seen”. The notification service stops escalating.';
+  txt(cap,W/2,H-22,{b:1,z:W<600?12:15,c:'#e8f1f4'});
+  G.o={online,seen,ch};
+}
+
+/* 5: scale watchers */
+function drawScale(){
+  const w=WS[G.m],poll=w/IV,ev=CHG,del=CHG*w/CL,gx=W<600?110:200,gr=W-40,L=v=>Math.log10(Math.max(1,v))/Math.log10(20000),X=v=>gx+(gr-gx)*L(v);
+  const rows=[['Polling: load on the order API',poll,poll>CAP?C.bad:C.req],['Events: load on the order service',ev,C.acc],['Events: deliveries by the broker',del,'#6bb7ff']];
+  txt(`${fmt(w)} watchers (apps, partners, dashboards) on 10,000 orders`,W/2,H*.1,{b:1,z:W<600?13:16});
+  rows.forEach(([n,v,c],k)=>{const y=H*(.27+k*.2);txt(n,gx,y-18,{a:'left',z:12,c:C.mute});rr(gx,y-6,gr-gx,14,4);cx.fillStyle='#ffffff14';cx.fill();rr(gx,y-6,Math.max(3,X(v)-gx),14,4);cx.fillStyle=c;cx.fill();txt(fmt(v)+'/s',Math.min(gr-30,X(v)+8),y+1,{a:'left',z:13,b:1,c})});
+  const cp=X(CAP);line([[cp,H*.2],[cp,H*.72]],C.warn,1.5,[4,4]);txt('API capacity '+fmt(CAP)+'/s',cp,H*.76,{z:11,c:C.warn});
+  [1,10,100,1000,10000].forEach(v=>txt(fmt(v),X(v),H*.84,{z:11,c:C.mute}));txt('per second (log scale)',gx,H*.9,{a:'left',z:11,c:C.mute});
+}
+
+/* scene control */
+function prog(s){return s.k==='offline'?G.t/(OFFEND+3):s.k==='one'?G.t/(T1/SP+3):s.k==='faster'?G.t/(IVS.length*2+3):s.k==='scale'?G.t/(WS.length*2.5+3):G.t/10}
+function load(k){
+  i=Math.max(0,Math.min(SC.length-1,k));const s=SC[i];G={t:0,dt:0,m:0,hold:false};
+  $('gsc').innerHTML=SC.map((x,j)=>`<button class="sc" data-sc="${j}" ${j===i?'aria-current="step"':''}>${x.id}</button>`).join('');
+  $('gk').textContent=s.id+' · EIP: '+s.p;$('gt').textContent=s.t;$('gp').textContent=s.n;
+  $('gb').disabled=i===0;$('gn').disabled=i===SC.length-1;
+  $('gctl').innerHTML=s.k==='one'||s.k==='offline'?'<button data-g="replay">Replay</button>':
+    s.k==='faster'?`<label for="gm" id="gml"></label><input type="range" id="gm" min="0" max="${IVS.length-1}" value="0">`:
+    s.k==='scale'?`<label for="gm" id="gml"></label><input type="range" id="gm" min="0" max="${WS.length-1}" value="0">`:'';
+  mlab();stats();
+}
+function mlab(){const l=$('gml');if(!l)return;const s=SC[i];l.textContent=s.k==='faster'?`Poll every ${IVS[G.m]} s`:`${fmt(WS[G.m])} watchers`}
+function stats(){
+  const s=SC[i];let r=[];
+  if(s.k==='one'){const a=G.s1||{n:0,waste:0,app:'Packed'};r=[['Polls so far',a.n],['Returned nothing new',a.waste,a.waste>0],['App shows',a.app,0,a.app==='Shipped'],['Customer waited for the news',G.s1&&G.s1.app==='Shipped'?Math.ceil(CH1/IV)*IV-CH1+' s':'–']]}
+  else if(s.k==='many'){const rate=CL/IV;r=[['Requests/s on the order API',fmt(rate)],['Return nothing new',(100-CHG/rate*100).toFixed(1)+'%',1],['Actual changes/s',fmt(CHG)],['Average staleness','15 s']]}
+  else if(s.k==='faster'){const iv=IVS[G.m],rate=CL/iv,ok=Math.min(rate,CAP);r=[['Poll interval',iv+' s'],['Average staleness',iv/2+' s'],['Requests/s',fmt(rate),rate>CAP],['Failing/s',fmt(rate-ok),rate>CAP],['Nothing new',(100-CHG/ok*100).toFixed(1)+'%',1]]}
+  else if(s.k==='offline'){const o=G.o||{};r=[['Presence',o.online?'online':'offline',!o.online,o.online],['Timeout before escalating','30 s'],['Channels used',o.ch||0],['Seen',o.seen?'yes':'not yet',0,o.seen]]}
+  else if(s.k==='events')r=[['Load on the order service',fmt(CHG)+'/s',0,1],['Polls',0,0,1],['Nothing new','0%',0,1],['Customer sees the change in','~50 ms',0,1]];
+  else{const w=WS[G.m];r=[['Watchers',fmt(w)],['Polling load on the API',fmt(w/IV)+'/s',w/IV>CAP],['Events load on the source',fmt(CHG)+'/s',0,1],['Broker deliveries',fmt(CHG*w/CL)+'/s']]}
+  $('gs').innerHTML=r.map(([a,v,b,g])=>`<div><span>${a}</span><b class="${b?'bad':g?'good':''}">${v}</b></div>`).join('');
+}
+function frame(now){
+  const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
+  if(W){
+    const s=SC[i];G.dt=still?0:dt;G.t+=G.dt;
+    if((s.k==='faster'||s.k==='scale')&&!G.hold&&!still){const per=s.k==='faster'?2:2.5,n=(s.k==='faster'?IVS:WS).length,m=Math.min(n-1,Math.floor(G.t/per));if(m!==G.m){G.m=m;const r=$('gm');if(r)r.value=m;mlab();stats()}}
+    if(s.k==='offline'&&G.t>OFFEND+3.5&&(!play||G.hold||i===SC.length-1))G.t=0;
+    if(s.k==='one'&&G.t>T1/SP+3.5&&(!play||G.hold||i===SC.length-1))G.t=0;
+    const pr=prog(s);$('gpi').style.width=(play&&!G.hold&&i<SC.length-1?Math.min(100,pr*100):0)+'%';
+    if(play&&!G.hold&&!still&&i<SC.length-1&&pr>=1){load(i+1);requestAnimationFrame(frame);return}
+    cx.clearRect(0,0,W,H);
+    ({one:drawOne,many:drawMany,faster:drawFaster,events:drawEvents,offline:drawOffline,scale:drawScale})[s.k]();
+    if((tk+=dt)>.2){tk=0;stats()}
+  }
+  requestAnimationFrame(frame);
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(d.sc!==undefined)load(+d.sc);
+  else if(t.id==='gb')load(i-1);else if(t.id==='gn')load(i+1);
+  else if(t.id==='ga'){play=!play;t.setAttribute('aria-pressed',play)}
+  else if(d.g==='replay')G.t=0;
+});
+document.addEventListener('input',e=>{if(e.target.id==='gm'){G.hold=true;G.m=+e.target.value;mlab();stats()}});
+document.addEventListener('keydown',e=>{if(e.target.matches('input'))return;if(e.key==='ArrowRight')load(i+1);if(e.key==='ArrowLeft')load(i-1)});
+load(0);requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
