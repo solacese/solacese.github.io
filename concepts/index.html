@@ -178,6 +178,13 @@
       color: var(--green);
     }
 
+    .hero-why { max-width: 640px; color: var(--text-mid); font-size: 1.05rem; line-height: 1.6; }
+    .hero-why .lead { color: var(--navy); font-weight: 700; font-size: 1.15rem; margin-bottom: 10px; }
+    .hero-why ul { margin: 0 0 14px 1.1rem; padding: 0; }
+    .hero-why li { margin-bottom: 6px; }
+    .hero-why p { margin-bottom: 14px; }
+    .hero-credit { font-size: 0.9rem; color: var(--text-mid); max-width: 640px; }
+
     .hero-sub {
       font-size: 1.05rem;
       font-weight: 400;
@@ -423,9 +430,16 @@
       <h1 class="fade-up delay-1">
         API anti-patterns,<br /><em>and how to fix them</em>
       </h1>
-      <p class="hero-sub fade-up delay-2">
-        Common integration habits that break under real load, each paired with the patterns that fix it, named as in <a href="https://www.enterpriseintegrationpatterns.com/" target="_blank" rel="noopener">Enterprise Integration Patterns</a> (Hohpe &amp; Woolf). Watch each one play out.
-      </p>
+      <div class="hero-why fade-up delay-2">
+        <p class="lead">You’ve probably built an API-first stack. It works, until it doesn’t.</p>
+        <ul>
+          <li>A promotion lands and billing falls over.</li>
+          <li>Apps poll thousands of times a minute to learn nothing new.</li>
+          <li>A warehouse goes dark, and every system wired to it needs a change pushed through a weekend window that shrinks as the business moves to 24/7.</li>
+        </ul>
+        <p>If that sounds familiar, you’re not doing APIs wrong. You’ve hit the edge of what request and reply can do on its own. Each explainer shows one of those edges, and the pattern that takes you past it, working alongside the APIs you already have.</p>
+      </div>
+      <p class="hero-credit fade-up delay-3">Fixes are named as in <a href="https://www.enterpriseintegrationpatterns.com/" target="_blank" rel="noopener">Enterprise Integration Patterns</a> (Hohpe &amp; Woolf).</p>
     </div>
   </section>
 
@@ -463,6 +477,21 @@
         <span class="card-badge live"><span class="badge-dot"></span>Interactive</span>
       </a>
 
+      <!-- Drinking from the firehose — LIVE (concepts/client-side-filtering/) -->
+      <a href="/concepts/client-side-filtering/" class="card fade-up delay-4">
+        <div class="card-icon">🚒</div>
+        <div class="card-header">
+          <span class="card-title">Drinking from the firehose</span>
+          <span class="card-arrow">
+            <svg viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M2 12L12 2M12 2H5M12 2V9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+        </div>
+        <p class="card-description"><strong>Anti-pattern:</strong> sending everything and filtering on the client. Weak links fall behind, and fixed per-region feeds need a change request whenever needs shift.<br /><strong>Fix:</strong> subscribe to exactly what you need with hierarchical topics. EIP: Message Filter, Selective Consumer, Publish-Subscribe Channel.</p>
+        <span class="card-badge live"><span class="badge-dot"></span>Interactive</span>
+      </a>
+
     </div>
   </main>
 
@@ -470,7 +499,7 @@
   <footer>
     <p class="footer-left">
       Built by the <a href="https://solace.com" target="_blank" rel="noopener">Solace</a> Solution Engineering team &nbsp;·&nbsp; &copy; <span id="year"></span>
-      <span class="footer-build" id="build-stamp">Built 2026-12-18 21:09 AEST</span>
+      <span class="footer-build" id="build-stamp">Built 2026-12-19 13:28 AEST</span>
     </p>
     <div class="footer-right">
       <a href="https://pitch-hub.mymaas.net">

@@ -62,6 +62,27 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 6px;font-weight:80
 <div class="gctl" id="gctl"></div>
 <div class="gs" id="gs"></div>
 <p class="note">Sample scenario: 10,000 orders in flight, each changing status about once an hour, polled every 30 seconds. Rates and the API capacity are illustrative, not benchmark results or product limits. The 98.5% figure is from Zapier's analysis of polling. Times in the offline scene are compressed: the 30-second waits play in a few seconds.</p>
+<style>
+.take{margin-top:32px}
+.take h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
+.take>p{margin:0 0 14px;max-width:75ch;color:var(--mute)}
+.ind{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.ind div{border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.ind h3{margin:0 0 4px;font-size:17px}
+.ind p{margin:0;font-size:15px}
+</style>
+<section class="take">
+  <h2>You saw order status. Here’s your version.</h2>
+  <p>Polling shows up wherever people or systems keep asking “anything new?” about something that changes now and then.</p>
+  <div class="ind">
+    <div><h3>Airlines</h3><p>Passenger apps and gate screens checking flight status every few seconds. Publish gate changes and delays once, and every screen hears at the same moment.</p></div>
+    <div><h3>Logistics</h3><p>Customers and partners polling shipment tracking. A delivery event pushes to whoever is watching that parcel.</p></div>
+    <div><h3>Healthcare</h3><p>Clinicians refreshing for lab results. The result is published once when it’s ready, and the right team is notified.</p></div>
+    <div><h3>Utilities</h3><p>Customers checking when their power will be back. Restoration updates go to the affected area only.</p></div>
+    <div><h3>Manufacturing</h3><p>Dashboards polling machine state from historians. Machines publish state changes; dashboards and maintenance subscribe.</p></div>
+    <div><h3>Your industry</h3><p>Wherever something changes occasionally and many people want to know straight away, publish the change once and let the broker deliver it.</p></div>
+  </div>
+</section>
 </main>
 
 <script>

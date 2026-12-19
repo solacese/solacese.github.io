@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drinking from the firehose — Solace concepts</title>
+<meta name="claude:search" content="An interactive explainer of the client-side filtering anti-pattern, told with truck positions on a map. A yard supervisor's tablet on weak mobile coverage chokes on every truck in the country, IT's fixed regional feeds break when trucks cross borders, and then the map itself becomes the subscription so the broker sends only what is in view. Guided scenes with auto-play, and a section on how it applies to other industries.">
+<script defer src="https://cloud.umami.is/script.js" data-website-id="dd8957d7-d9d6-460d-83d8-5f1d7320d0ab"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1419);--ink:light-dark(#0b1f2a,#e8f1f4);--mute:light-dark(#51636c,#9fb2ba);--line:light-dark(#d6e0e4,#22343c);--acc:#00c895;--bad:#ff5a5f;--board:#0d1b24}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:20px 16px 40px}
+button,input{font:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+.crumb{font-size:14px;margin:0 0 6px}.crumb a{color:var(--mute)}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 6px;font-weight:800}
+.sub{font-size:18px;color:var(--mute);margin:0 0 16px}
+.gnav{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
+.gnav button,.gctl button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:none;color:var(--ink)}
+.gnav .sc{padding:0 14px}
+.gnav .sc[aria-current=step]{background:var(--acc);border-color:var(--acc);color:#04221a;font-weight:600}
+.gnav .sp{flex:1}
+.gnav #ga[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.gtxt{margin-bottom:12px}
+.gtxt .k{font-size:14px;color:var(--mute);font-weight:600}
+.gtxt h2{font-size:clamp(24px,3.4vw,34px);line-height:1.1;margin:2px 0 6px}
+.gtxt p{margin:0;max-width:75ch;font-size:17px}
+</style>
+<p class="crumb"><a href="https://solace.rocks/concepts/">Concepts</a></p>
+<h1>Drinking from the firehose</h1>
+<p class="sub">A guided demo of why sending every client everything and letting it filter breaks down, and how letting the map become the subscription fixes it.</p>
+<div class="gnav"><div id="gsc" style="display:flex;gap:6px;flex-wrap:wrap"></div><span class="sp"></span><button id="ga" aria-pressed="true" title="Move to the next scene when this one finishes">Auto-play</button><button id="gb">Back</button><button id="gn">Next</button></div>
+<div class="gtxt"><span class="k" id="gk"></span><h2 id="gt"></h2><p id="gp"></p></div>
+
+<style>
+.swrap{overflow-x:auto;border-radius:14px}
+.stage{position:relative;background:var(--board);border-radius:14px;height:clamp(420px,62vh,580px);overflow:hidden;min-width:780px}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.gprog{height:4px;background:var(--line);border-radius:2px;margin-top:8px;overflow:hidden}.gprog i{display:block;height:100%;width:0;background:var(--acc)}
+.gctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.gctl label{font-weight:600;min-width:13em}
+.gctl input[type=range]{flex:1 1 220px;accent-color:var(--acc);min-height:44px}
+.gs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px;margin-top:14px}
+.gs div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.gs span{display:block;font-size:13px;color:var(--mute)}
+.gs b{font-size:24px;font-variant-numeric:tabular-nums}
+.gs b.bad{color:var(--bad)}.gs b.good{color:var(--acc)}
+</style>
+<div class="swrap"><div class="stage" id="stg"><canvas id="gc"></canvas></div></div>
+<div class="gprog" aria-hidden="true"><i id="gpi"></i></div>
+<div class="gctl" id="gctl"></div>
+<div class="gs" id="gs"></div>
+<p class="note">Sample scenario: 20,000 trucks reporting position every 5 seconds (4,000 updates/s, about 250 bytes each), and a tablet on weak 4G that can take about 750 updates/s. All figures are illustrative, not benchmark results or product limits.</p>
+
+<style>
+.take{margin-top:32px}
+.take h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
+.take>p{margin:0 0 14px;max-width:75ch;color:var(--mute)}
+.ind{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.ind div{border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.ind h3{margin:0 0 4px;font-size:17px}
+.ind p{margin:0;font-size:15px}
+.ind code{font-size:13px;color:var(--mute);display:block;margin-top:6px;overflow-wrap:anywhere}
+</style>
+<section class="take">
+  <h2>You saw trucks. Here’s your version.</h2>
+  <p>The pattern is the same wherever many things report where they are, or what state they’re in, and each person only cares about their slice.</p>
+  <div class="ind">
+    <div><h3>Airlines</h3><p>Ops controllers see the aircraft in their sector; gate apps see the flights due at their gates.</p><code>flight/pos/{sector}/{flight}</code></div>
+    <div><h3>Rail</h3><p>Signallers see the trains on their section; station screens see what’s approaching their platforms.</p><code>rail/pos/{line}/{section}/{train}</code></div>
+    <div><h3>Ports and shipping</h3><p>Pilots and berth planners see vessels on the approach and at their berths, not the whole ocean.</p><code>vessel/pos/{zone}/{berth}/{imo}</code></div>
+    <div><h3>Field service</h3><p>Each dispatcher sees technicians and jobs in today’s territory, however it’s drawn today.</p><code>field/pos/{area}/{tech}</code></div>
+    <div><h3>Mining</h3><p>Pit controllers see haul trucks in their pit; maintenance sees only machines raising alerts.</p><code>mine/asset/{site}/{pit}/{truck}</code></div>
+    <div><h3>Your industry</h3><p>Anywhere the answer to “who needs this update?” depends on where, what or who, the topic carries it and the subscription asks for it.</p><code>{domain}/{where}/{what}/{id}</code></div>
+  </div>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?Math.round(n/1e3)+'k':n>=1e3?(n/1e3).toFixed(1)+'k':n>=10?Math.round(n)+'':(+n.toFixed(1))+'';
+const ALL=4000,LINK=750,MINE=40,DEV=50,BYTES=250;
+const C={box:'#16303d',edge:'#2c4a58',mute:'#9fb2ba',acc:'#00c895',bad:'#ff5a5f',req:'#e8f1f4',warn:'#ffcf6b',land:'#13303b',brk:'#123a33',me:'#6bb7ff'};
+const SC=[
+ {id:'1',k:'hook',p:'Anti-pattern: filtering in every client',t:'Waiting for one truck',n:'A yard supervisor in Sydney is on a tablet with two bars of 4G, waiting for truck 417. Her app receives every truck in the country, about 4,000 position updates a second, and throws away all but her depot’s. Her connection can’t keep up, so the screen falls further and further behind, and truck 417 never shows up.'},
+ {id:'2',k:'many',p:'Anti-pattern: filtering in every client',t:'Fifty screens drinking from one firehose',n:'Every dispatcher, yard tablet and dashboard does the same: receive everything, keep about 1%. That’s the whole national stream sent fifty times over, and the same filtering code copied into every app, slightly different in each.'},
+ {id:'3',k:'fixed',p:'The usual fix: fixed feeds per region',t:'IT builds a feed per region',n:'The usual fix is a pre-built feed per state. It cuts the volume, until real life happens. Truck 417 is coming up the Hume from Victoria, so it’s invisible in the New South Wales feed until it crosses the border. And when the supervisor covers Melbourne for a day, someone raises a change request.'},
+ {id:'4',k:'map',p:'EIP: Publish-Subscribe Channel · Message Filter in the broker',t:'The map is the subscription',n:'Each position is published on a topic that carries where the truck is. The tablet subscribes to the map squares in view, and the broker sends only those. Pan the map and the subscription follows, with nothing for IT to build. Same weak signal, and now truck 417 shows up as it approaches.'},
+ {id:'5',k:'zoom',p:'EIP: Publish-Subscribe Channel · Message Filter in the broker',t:'Zoom out, zoom in',n:'Zoom out to the whole country and you’re back to every update from everywhere: fine on an ops-room screen, too much for the tablet. Zoom in and the stream shrinks to what’s in view. The broker does the filtering, so every app gets exactly the slice it’s looking at.'}
+];
+let play=true,i=0,G,W=0,H=0,last=performance.now(),tk=0;
+const cv=$('gc'),cx=cv.getContext('2d');
+const ro=new ResizeObserver(()=>{const d=devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0)});ro.observe(cv);
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* helpers */
+function rr(x,y,w,h,r){cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h)}
+function txt(s,x,y,o={}){cx.font=`${o.b?600:400} ${o.z||13}px Figtree,system-ui,sans-serif`;cx.fillStyle=o.c||'#e8f1f4';cx.textAlign=o.a||'center';cx.textBaseline='middle';cx.fillText(s,x,y)}
+function box(x,y,w,h,t,s,o={}){rr(x-w/2,y-h/2,w,h,9);cx.fillStyle=o.f||C.box;cx.fill();cx.strokeStyle=o.e||C.edge;cx.lineWidth=o.lw||1;cx.stroke();txt(t,x,s?y-8:y,{b:1,z:13});if(s)txt(s,x,y+9,{z:12,c:o.sc||C.mute})}
+function line(p,col,w,dash){cx.setLineDash(dash||[]);cx.strokeStyle=col;cx.lineWidth=w||2;cx.beginPath();p.forEach(([x,y],j)=>j?cx.lineTo(x,y):cx.moveTo(x,y));cx.stroke();cx.setLineDash([])}
+function pipe(p,rate,col,lab){
+  if(rate<=.01)return;const w=1.5+1.7*Math.log10(1+rate);
+  cx.globalAlpha=.25;line(p,col,w);cx.globalAlpha=1;
+  cx.setLineDash([w*1.6,w*2.4]);cx.lineDashOffset=still?0:-G.t*Math.min(170,3.2*Math.sqrt(rate)+6);cx.strokeStyle=col;cx.lineWidth=w;cx.beginPath();p.forEach(([x,y],j)=>j?cx.lineTo(x,y):cx.moveTo(x,y));cx.stroke();cx.setLineDash([]);cx.lineDashOffset=0;
+  if(lab){const[a,b]=[p[0],p[1]];txt(lab,(a[0]+b[0])/2,(a[1]+b[1])/2-w/2-10,{z:12,c:col})}
+}
+function gauge(x,y,w,v,max,label,val,bad){txt(label,x,y-12,{a:'left',z:12,c:C.mute});rr(x,y,w,12,4);cx.fillStyle='#ffffff22';cx.fill();rr(x,y,Math.max(3,w*Math.min(1,v/max)),12,4);cx.fillStyle=bad?C.bad:C.acc;cx.fill();txt(val,x+w,y-12,{a:'right',z:12,b:1,c:bad?'#ffb3b5':'#e8f1f4'})}
+
+/* the map: a simplified outline of Australia in unit coordinates, trucks as dots (each dot = 50 trucks) */
+const AU=[[.05,.45],[.12,.31],[.24,.23],[.34,.13],[.45,.09],[.52,.16],[.6,.06],[.66,.1],[.7,.25],[.78,.3],[.86,.4],[.95,.55],[.93,.7],[.86,.84],[.76,.92],[.66,.88],[.59,.79],[.5,.76],[.4,.79],[.28,.73],[.15,.76],[.07,.68]];
+const CITY={Brisbane:[.91,.57],Sydney:[.87,.72],Melbourne:[.77,.86],Adelaide:[.61,.78],Perth:[.1,.66],Darwin:[.5,.15]};
+const STATES=[['WA',0,.0,.43,1],['NT',.43,0,.66,.56],['SA',.43,.56,.66,1],['QLD',.66,0,1,.64],['NSW',.66,.64,1,.8],['VIC',.66,.8,1,1]];
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+const TR=[];[['Brisbane',70],['Sydney',90],['Melbourne',80],['Adelaide',40],['Perth',50],['Darwin',15]].forEach(([c,n])=>{const[cx0,cy0]=CITY[c];for(let k=0;k<n;k++){const a=rnd()*6.28,r=Math.sqrt(rnd())*.07;TR.push({x:cx0+Math.cos(a)*r,y:cy0+Math.sin(a)*r*1.2,vx:(rnd()-.5)*.004,vy:(rnd()-.5)*.004,f:0})}});
+for(let k=0;k<55;k++){const t=rnd();TR.push({x:.77+(.87-.77)*t+(rnd()-.5)*.02,y:.86+(.72-.86)*t,vx:0,vy:0,f:0,hw:1})}
+const T417={x:.855,y:.735};
+function mapRect(){const mw=Math.min(W*.42,H*1.0),mh=mw*.86;return{x:W*.03,y:(H-mh)/2,w:mw,h:mh}}
+function drawMap(m,opt={}){
+  const P=(x,y)=>[m.x+x*m.w,m.y+y*m.h];
+  cx.beginPath();AU.forEach(([x,y],j)=>{const[a,b]=P(x,y);j?cx.lineTo(a,b):cx.moveTo(a,b)});cx.closePath();cx.fillStyle=C.land;cx.fill();cx.strokeStyle='#2c4a58';cx.lineWidth=1;cx.stroke();
+  if(opt.states){cx.save();cx.beginPath();AU.forEach(([x,y],j)=>{const[a,b]=P(x,y);j?cx.lineTo(a,b):cx.moveTo(a,b)});cx.closePath();cx.clip();
+    STATES.forEach(([n,x0,y0,x1,y1])=>{const[a,b]=P(x0,y0),[c,d]=P(x1,y1);const on=n===opt.states;cx.fillStyle=on?'#00c89522':'transparent';cx.fillRect(a,b,c-a,d-b);cx.strokeStyle=on?C.acc:'#4b6b78';cx.lineWidth=on?2:1;cx.setLineDash(on?[]:[4,4]);cx.strokeRect(a,b,c-a,d-b);cx.setLineDash([]);const[lx,ly]=P((x0+x1)/2,y0+.05);txt(n,lx,ly,{z:11,c:on?C.acc:C.mute,b:on})});cx.restore()}
+  // trucks
+  const rate=opt.flash??1;
+  for(const t of TR){if(!still&&!t.hw){t.x+=t.vx*G.dt*.2;t.y+=t.vy*G.dt*.2}if(!still&&Math.random()<rate*G.dt*.25)t.f=1;
+    const[a,b]=P(t.x,t.y),inV=opt.view?(t.x>=opt.view[0]&&t.x<=opt.view[2]&&t.y>=opt.view[1]&&t.y<=opt.view[3]):true,inS=opt.states?inState(t,opt.states):true,lit=t.f>.05&&(opt.dim?inV&&inS:true);
+    cx.beginPath();cx.arc(a,b,2.2,0,7);cx.fillStyle=lit?(opt.dim?C.acc:'#e8f1f4'):(opt.dim&&!(inV&&inS)?'#24404b':'#4b6b78');cx.globalAlpha=lit?.4+.6*t.f:1;cx.fill();cx.globalAlpha=1;t.f=Math.max(0,t.f-G.dt*2)}
+  Object.entries(CITY).forEach(([n,[x,y]])=>{const[a,b]=P(x,y);txt(n,a,b-12,{z:11,c:C.mute})});
+  return P;
+}
+function inState(t,s){const r=STATES.find(q=>q[0]===s);return t.x>=r[1]&&t.x<=r[3]&&t.y>=r[2]&&t.y<=r[4]}
+function truck417(P,pos,vis,label){const[a,b]=P(pos.x,pos.y);cx.beginPath();cx.arc(a,b,6,0,7);cx.fillStyle=vis?C.warn:'transparent';cx.strokeStyle=C.warn;cx.lineWidth=2;cx.fill();cx.stroke();if(label)txt(label,a+10,b,{a:'left',z:12,c:C.warn,b:1})}
+function tablet(x,y,w,h,title,state){
+  rr(x,y,w,h,16);cx.fillStyle='#0a141a';cx.fill();cx.strokeStyle='#4b6b78';cx.lineWidth=2;cx.stroke();
+  txt('▂▄▁▁ 4G',x+14,y+16,{a:'left',z:11,c:C.mute});txt(title,x+w/2,y+16,{z:12,b:1});
+  const sx=x+12,sy=y+30,sw=w-24,sh=h-90;rr(sx,sy,sw,sh,8);cx.fillStyle='#10262f';cx.fill();
+  // zoomed Brisbane depot area: a few trucks
+  for(let k=0;k<14;k++){const a=sx+sw*(.15+.7*((k*37)%100)/100),b=sy+sh*(.2+.6*((k*61)%100)/100);cx.beginPath();cx.arc(a,b,3.5,0,7);cx.fillStyle=state.smooth?C.acc:'#4b6b78';cx.fill()}
+  txt('Sydney depot',sx+sw/2,sy+14,{z:11,c:C.mute});
+  if(state.t417){cx.beginPath();cx.arc(sx+sw*.5,sy+sh*.78,7,0,7);cx.fillStyle=C.warn;cx.fill();txt('Truck 417 arriving',sx+sw*.5,sy+sh*.78+18,{z:12,c:C.warn,b:1})}
+  else txt('Waiting for truck 417…',sx+sw/2,sy+sh*.82,{z:12,c:C.mute});
+  txt(state.status,x+w/2,y+h-40,{z:13,b:1,c:state.smooth?C.acc:C.bad});txt(state.sub,x+w/2,y+h-20,{z:12,c:C.mute});
+}
+
+/* 1: hook */
+function drawHook(){
+  const m=mapRect(),P=drawMap(m,{flash:1});truck417(P,T417,true,'417');
+  const tx=W*.64,tw=Math.min(230,W*.2),th=H*.78,ty=(H-th)/2;
+  pipe([[m.x+m.w+12,H*.5],[tx-6,H*.5]],ALL,C.req,fmt(ALL)+' updates/s');
+  txt('every truck in the country',(m.x+m.w+tx)/2,H*.5+22,{z:11,c:C.mute});
+  const behind=Math.min(999,G.t*((ALL-LINK)/LINK)*2.2);
+  tablet(tx,ty,tw,th,'Yard tablet',{smooth:false,t417:false,status:`${Math.round(behind)} s behind and falling further`,sub:'link takes ~'+LINK+'/s · needs '+MINE+'/s'});
+  const gx=tx+tw+24,gw=W-gx-20;if(gw>120){gauge(gx,H*.35,gw,ALL,ALL,'Arriving','4,000/s',1);gauge(gx,H*.5,gw,LINK,ALL,'Link can take','750/s');gauge(gx,H*.65,gw,MINE,ALL,'She needs','40/s (1%)')}
+  G.s={behind};
+}
+/* 2: many screens */
+function drawMany(){
+  const m=mapRect(),P=drawMap(m,{flash:1});
+  const gx=W*.62,cols=10,rows=5,cw=(W-gx-30)/cols,chh=Math.min(54,H*.6/rows),gy=H*.5-chh*rows/2;
+  pipe([[m.x+m.w+12,H*.5],[gx-10,H*.5]],ALL*DEV,C.req,fmt(ALL*DEV)+' updates/s sent');
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const x=gx+c*cw+cw/2,y=gy+r*chh+chh/2;rr(x-cw*.35,y-chh*.36,cw*.7,chh*.72,4);cx.fillStyle='#10262f';cx.fill();cx.strokeStyle=(r*cols+c+Math.floor(G.t*3))%7===0?C.bad:'#4b6b78';cx.lineWidth=1;cx.stroke();
+    rr(x-cw*.35,y+chh*.36-4,cw*.7*.01+2,3,1);cx.fillStyle=C.acc;cx.fill()}
+  txt('50 dispatcher screens, yard tablets and dashboards',gx+(W-gx-30)/2,gy-16,{z:12,c:C.mute});
+  txt('each keeps ~1% and drops the rest',gx+(W-gx-30)/2,gy+rows*chh+16,{z:12,c:C.mute});
+}
+/* 3: fixed regional feeds */
+const T3={x0:.79,y0:.85,x1:.86,y1:.735};
+function drawFixed(){
+  const m=mapRect(),f=Math.min(1,G.t/9),pos={x:T3.x0+(T3.x1-T3.x0)*f,y:T3.y0+(T3.y1-T3.y0)*f},crossed=pos.y<.8;
+  const P=drawMap(m,{flash:1,states:'NSW',dim:true});truck417(P,pos,crossed,crossed?'417 appears':'417 (not in NSW feed)');
+  const tx=W*.64,tw=Math.min(230,W*.2),th=H*.78,ty=(H-th)/2;
+  pipe([[m.x+m.w+12,H*.5],[tx-6,H*.5]],1300,C.req,'NSW feed · 1.3k/s');
+  tablet(tx,ty,tw,th,'Yard tablet',{smooth:true,t417:crossed,status:crossed?'Truck 417 only just appeared':'No sign of truck 417',sub:'can’t see trucks still in Victoria'});
+  const gx=tx+tw+24,gw=W-gx-20;
+  if(gw>120){txt('Feeds IT maintains',gx,H*.3,{a:'left',z:12,c:C.mute});txt('6, one per state',gx,H*.3+18,{a:'left',z:14,b:1});
+    if(G.t>10){txt('Covering Melbourne today?',gx,H*.52,{a:'left',z:12,c:C.warn,b:1});txt('Change request raised',gx,H*.52+18,{a:'left',z:12,c:'#e8f1f4'});txt('new feed, test, deploy: days',gx,H*.52+36,{a:'left',z:12,c:C.mute})}}
+  G.s={crossed};
+}
+/* 4: the map is the subscription */
+const V4={x0:.76,y0:.64,x1:.94,y1:.86};
+function drawMapSub(){
+  const m=mapRect(),f=Math.min(1,G.t/9),pos={x:T3.x0+(T3.x1-T3.x0)*f,y:T3.y0+(T3.y1-T3.y0)*f};
+  const v=[V4.x0,V4.y0-.02*f,V4.x1,V4.y1-.03*f];
+  const P=drawMap(m,{flash:1,view:v,dim:true});
+  const[a,b]=P(v[0],v[1]),[c,d]=P(v[2],v[3]);
+  // grid cells
+  cx.strokeStyle='#00c89566';cx.lineWidth=1;for(let gx=Math.floor(v[0]*20)/20;gx<=v[2];gx+=.05){const[x]=P(gx,0);line([[x,b],[x,d]],'#00c89533',1)}for(let gy=Math.floor(v[1]*20)/20;gy<=v[3];gy+=.05){const[,y]=P(0,gy);line([[a,y],[c,y]],'#00c89533',1)}
+  cx.strokeStyle=C.acc;cx.lineWidth=2;cx.strokeRect(a,b,c-a,d-b);txt('in view',a+4,b-10,{a:'left',z:11,c:C.acc});
+  truck417(P,pos,true,'417');
+  const tx=W*.64,tw=Math.min(230,W*.2),th=H*.78,ty=(H-th)/2,bx=(m.x+m.w+tx)/2;
+  pipe([[m.x+m.w+12,H*.5],[bx-40,H*.5]],ALL,'#4b6b78');
+  box(bx,H*.5,80,40,'Broker','',{f:C.brk,e:C.acc});
+  pipe([[bx+40,H*.5],[tx,H*.5]],MINE,C.acc,fmt(MINE)+'/s');
+  txt('subscribes to the squares in view:',bx,H*.5+44,{z:11,c:C.mute});
+  ['fleet/pos/-33/151/>','fleet/pos/-34/150/>','fleet/pos/-34/151/>'].forEach((s,k)=>txt(s,bx,H*.5+62+k*16,{z:11,c:C.acc}));
+  tablet(tx,ty,tw,th,'Yard tablet',{smooth:true,t417:f>.55,status:'Live, no lag',sub:'40/s on the same weak signal'});
+  const gx=tx+tw+24,gw=W-gx-20;if(gw>120){gauge(gx,H*.35,gw,MINE,ALL,'Arriving','40/s');gauge(gx,H*.5,gw,LINK,ALL,'Link can take','750/s');txt('Feeds IT built: 0',gx,H*.66,{a:'left',z:13,b:1,c:C.acc})}
+}
+/* 5: zoom */
+const ZL=[['Depot',[.82,.66,.92,.78],40],['Greater Sydney',[.79,.62,.95,.81],400],['New South Wales',[.66,.6,1,.82],1300],['East coast',[.62,.05,1,.95],2600],['Whole country',[0,0,1,1],4000]];
+function drawZoom(){
+  const z=ZL[G.m],v=z[1],rate=z[2],over=rate>LINK;
+  const m=mapRect(),P=drawMap(m,{flash:1,view:v,dim:true});const[a,b]=P(v[0],v[1]),[c,d]=P(v[2],v[3]);cx.strokeStyle=over?C.bad:C.acc;cx.lineWidth=2;cx.strokeRect(a,b,c-a,d-b);txt('in view: '+z[0],a+4,b-10,{a:'left',z:11,c:over?C.bad:C.acc});
+  const gx=m.x+m.w+40,gw=W-gx-30;
+  txt(z[0],gx,H*.18,{a:'left',z:W<900?20:26,b:1});
+  gauge(gx,H*.34,gw,rate,ALL,'Updates arriving',fmt(rate)+'/s',over);
+  const lx=gx+gw*(LINK/ALL);line([[lx,H*.34-6],[lx,H*.34+20]],C.warn,2);txt('tablet on 4G',lx,H*.34+32,{z:11,c:C.warn});
+  gauge(gx,H*.56,gw,rate*BYTES*8/1e6,ALL*BYTES*8/1e6,'Data to this screen',(rate*BYTES*8/1e6).toFixed(rate<100?2:1)+' Mbps',over);
+  txt(over?'Too much for a tablet on mobile. Fine for an ops-room screen.':'The broker sends only what’s in view.',gx,H*.76,{a:'left',z:14,b:1,c:over?'#ffb3b5':C.acc});
+  txt('Same app, same topics. Only the subscription changed.',gx,H*.76+22,{a:'left',z:12,c:C.mute});
+}
+
+/* scene control */
+function prog(s){return s.k==='zoom'?G.t/(ZL.length*2.5+3):s.k==='fixed'?G.t/16:s.k==='map'?G.t/13:G.t/11}
+function load(k){
+  i=Math.max(0,Math.min(SC.length-1,k));const s=SC[i];G={t:0,dt:0,m:0,hold:false};
+  $('gsc').innerHTML=SC.map((x,j)=>`<button class="sc" data-sc="${j}" ${j===i?'aria-current="step"':''}>${x.id}</button>`).join('');
+  $('gk').textContent=s.id+' · '+s.p;$('gt').textContent=s.t;$('gp').textContent=s.n;
+  $('gb').disabled=i===0;$('gn').disabled=i===SC.length-1;
+  $('gctl').innerHTML=s.k==='zoom'?`<label for="gm" id="gml"></label><input type="range" id="gm" min="0" max="${ZL.length-1}" value="0">`:(s.k==='fixed'||s.k==='map'||s.k==='hook')?'<button data-g="replay">Replay</button>':'';
+  mlab();stats();
+}
+function mlab(){const l=$('gml');if(l)l.textContent='Zoom: '+ZL[G.m][0]}
+function stats(){
+  const s=SC[i];let r=[];
+  if(s.k==='hook')r=[['Updates arriving',fmt(ALL)+'/s',1],['Her tablet can take','~'+LINK+'/s'],['She needs',MINE+'/s (1%)'],['Screen is behind by',Math.round((G.s||{}).behind||0)+' s',1]];
+  else if(s.k==='many')r=[['Screens',DEV],['Updates sent',fmt(ALL*DEV)+'/s',1],['Used','about 1%'],['Data per screen per day',Math.round(ALL*BYTES*86400/1e9)+' GB',1],['Copies of the filter code',DEV,1]];
+  else if(s.k==='fixed')r=[['Feeds IT maintains','6'],['Arriving at the tablet','1.3k/s'],['Truck 417 visible',(G.s||{}).crossed?'only now':'no',!(G.s||{}).crossed],['Covering another region','change request',1]];
+  else if(s.k==='map')r=[['Arriving at the tablet',MINE+'/s',0,1],['Lag','none',0,1],['Feeds IT built','0',0,1],['Truck 417','visible on approach',0,1]];
+  else{const z=ZL[G.m];r=[['In view',z[0]],['Updates arriving',fmt(z[2])+'/s',z[2]>LINK],['Share of the national stream',Math.round(z[2]/ALL*100)+'%'],['Code changes to zoom','none',0,1]]}
+  $('gs').innerHTML=r.map(([a,v,b,g])=>`<div><span>${a}</span><b class="${b?'bad':g?'good':''}">${v}</b></div>`).join('');
+}
+function frame(now){
+  const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
+  if(W){
+    const s=SC[i];G.dt=still?0:dt;G.t+=G.dt;
+    if(s.k==='zoom'&&!G.hold&&!still){const m=Math.min(ZL.length-1,Math.floor(G.t/2.5));if(m!==G.m){G.m=m;const r=$('gm');if(r)r.value=m;mlab();stats()}}
+    const pr=prog(s);$('gpi').style.width=(play&&!G.hold&&i<SC.length-1?Math.min(100,pr*100):0)+'%';
+    if(play&&!G.hold&&!still&&i<SC.length-1&&pr>=1){load(i+1);requestAnimationFrame(frame);return}
+    if(!play||G.hold||i===SC.length-1){if((s.k==='fixed'&&G.t>17)||(s.k==='map'&&G.t>14)||(s.k==='hook'&&G.t>12))G.t=0}
+    cx.clearRect(0,0,W,H);
+    ({hook:drawHook,many:drawMany,fixed:drawFixed,map:drawMapSub,zoom:drawZoom})[s.k]();
+    if((tk+=dt)>.2){tk=0;stats()}
+  }
+  requestAnimationFrame(frame);
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(d.sc!==undefined)load(+d.sc);
+  else if(t.id==='gb')load(i-1);else if(t.id==='gn')load(i+1);
+  else if(t.id==='ga'){play=!play;t.setAttribute('aria-pressed',play)}
+  else if(d.g==='replay')G.t=0;
+});
+document.addEventListener('input',e=>{if(e.target.id==='gm'){G.hold=true;G.m=+e.target.value;mlab();stats()}});
+document.addEventListener('keydown',e=>{if(e.target.matches('input'))return;if(e.key==='ArrowRight')load(i+1);if(e.key==='ArrowLeft')load(i-1)});
+load(0);requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
