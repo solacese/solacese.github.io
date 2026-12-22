@@ -1,5 +1,5 @@
 /* Factory Floor: simulated app screens. .ff-a elements appear in turn when their screen becomes active. */
-.by-hero{display:flex;align-items:center;gap:12px;margin:0 0 4px;color:var(--ink-soft);font-size:15px}.by-hero img{height:36px;width:auto;display:block}
+.by-hero{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:18px 0 0;color:var(--ink-soft);font-size:14px}.by-hero img{height:32px;width:auto;display:block}
 .stage--app{background:#eef3f5}
 .ff-scr{position:absolute;inset:0;opacity:0;transition:opacity .4s;font-family:var(--font-body);color:#093b5f}
 .stage--app:not([data-s]) .y1,.stage--app[data-s="1"] .y1,.stage--app[data-s="2"] .y2,.stage--app[data-s="3"] .y3,.stage--app[data-s="4"] .y4{opacity:1}
