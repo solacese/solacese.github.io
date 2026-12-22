@@ -68,3 +68,17 @@
 .ui__cam em{position:absolute;right:5px;top:5px;color:rgba(255,255,255,.75);font-size:7px;font-style:normal}
 @media(max-width:520px){.ui{font-size:8px}.th{height:410px}.w{height:170px}}
 @media(min-width:521px) and (max-width:1200px){.tl{width:33%}.dd{font-size:14.5px}}
+
+/* who built it: line on every tile, filter under the headline */
+.actions{align-items:center}
+.by{margin-left:auto;display:inline-flex;align-items:center;gap:9px;min-height:46px;font-size:14.5px;color:var(--ink-soft);white-space:nowrap}
+.by img{height:19px;width:auto}
+.by .by__stack{height:30px}
+.fl{display:flex;gap:4px;width:max-content;max-width:calc(100% - 32px);margin:34px auto 0;padding:5px;background:#fff;border:1px solid var(--line);border-radius:999px}
+.fl button{font:600 15px var(--font-body);color:var(--ink-soft);background:none;border:0;border-radius:999px;padding:10px 20px;cursor:pointer;white-space:nowrap}
+.fl button:hover{color:var(--blue-deep)}
+.fl button[aria-pressed=true]{background:var(--blue-deep);color:#fff}
+.fl button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.fl:not([hidden])+.grid{padding-top:36px}
+.fl[hidden],.card[hidden]{display:none}
+@media(max-width:520px){.by{margin-left:0;width:100%;min-height:0;margin-top:6px}.fl button{padding:10px 12px;font-size:14px}}
