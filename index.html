@@ -326,6 +326,21 @@
       background: currentColor;
     }
 
+    /* ─── POWERED BY SOLACE ─── */
+    .section-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 40px 0 20px; }
+    .section-head .section-label { margin: 0; }
+    .more-link {
+      font-size: 0.875rem; font-weight: 600; color: var(--navy); text-decoration: none; white-space: nowrap;
+      background: var(--white); border: 1px solid #cfd8e0; border-radius: 100px; padding: 8px 16px;
+      transition: border-color 0.2s ease;
+    }
+    .more-link:hover { border-color: var(--green); }
+    .card-grid--solutions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .card--solution { padding-top: 0; }
+    .card-shot { margin: 0 -28px 6px; height: 168px; position: relative; overflow: hidden; background: linear-gradient(135deg, var(--navy), #03213b); }
+    .card-shot img { position: absolute; left: 28px; bottom: 0; width: calc(100% - 56px); height: 140px; object-fit: cover; object-position: top left; border-radius: 10px 10px 0 0; }
+    @media (max-width: 700px) { .card-grid--solutions { grid-template-columns: 1fr; } }
+
     /* ─── FOOTER ─── */
     footer {
       border-top: 1px solid var(--card-border);
@@ -503,12 +518,29 @@
 
     </div>
 
-    <p class="section-label section-label--spaced fade-up delay-4">Solutions</p>
-    <div class="card-grid">
+    <!-- Powered by Solace: three featured solutions, full catalog at /poweredbysolace/ -->
+    <div class="section-head fade-up delay-4">
+      <p class="section-label">Powered by Solace</p>
+      <a href="poweredbysolace/" class="more-link">See all solutions <span aria-hidden="true">&rarr;</span></a>
+    </div>
+    <div class="card-grid card-grid--solutions">
 
-      <!-- AIOps — LIVE (hosted at solace.rocks/solutions/aiops/) -->
-      <a href="https://solace.rocks/solutions/aiops/" class="card fade-up delay-4">
-        <div class="card-icon">🛠️</div>
+      <a href="poweredbysolace/file-mesh/" class="card card--solution fade-up delay-4">
+        <div class="card-shot"><img src="poweredbysolace/assets/img/file-mesh-manager.webp" alt="File Mesh Manager dashboard showing completed file distributions" loading="lazy" decoding="async"></div>
+        <div class="card-header">
+          <span class="card-title">File Mesh</span>
+          <span class="card-arrow">
+            <svg viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M2 12L12 2M12 2H5M12 2V9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+        </div>
+        <p class="card-description">Replicate, liberate and batch files as events. Zero data loss.</p>
+        <span class="card-badge live"><span class="badge-dot"></span>Live</span>
+      </a>
+
+      <a href="poweredbysolace/aiops/" class="card card--solution fade-up delay-4">
+        <div class="card-shot"><img src="poweredbysolace/assets/img/aiops-console.webp" alt="AIOps chat console ready for a question about your stack" loading="lazy" decoding="async"></div>
         <div class="card-header">
           <span class="card-title">AIOps</span>
           <span class="card-arrow">
@@ -517,7 +549,21 @@
             </svg>
           </span>
         </div>
-        <p class="card-description">AI agents that already know your Kubernetes, Postgres, Kafka and Solace estate and your runbooks, built on Solace Agent Mesh. Get from alert to root cause in about five minutes instead of one to two hours.</p>
+        <p class="card-description">AI agents that know your stack. Root cause in five minutes, not two hours.</p>
+        <span class="card-badge live"><span class="badge-dot"></span>Live</span>
+      </a>
+
+      <a href="poweredbysolace/event-driven-cache/" class="card card--solution fade-up delay-4">
+        <div class="card-shot"><img src="poweredbysolace/assets/img/event-driven-cache.webp" alt="A payment record updated in the cache and read by three apps" loading="lazy" decoding="async"></div>
+        <div class="card-header">
+          <span class="card-title">Event-Driven Cache</span>
+          <span class="card-arrow">
+            <svg viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M2 12L12 2M12 2H5M12 2V9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+        </div>
+        <p class="card-description">Events keep cached records current, so apps stop going back to the source.</p>
         <span class="card-badge live"><span class="badge-dot"></span>Live</span>
       </a>
 
